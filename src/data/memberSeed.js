@@ -1,0 +1,103 @@
+export const initialMemberData = {
+  "member-1": {
+    profile: {
+      id: "member-1",
+      fullName: "علی رضایی",
+      fullNameEn: "Ali Rezaei",
+      email: "member@fitland.ir",
+      phone: "09120000001",
+      birthDate: "1382-05-12",
+      city: "یزد",
+      cityEn: "Yazd",
+      goal: "افزایش قدرت و عضله‌سازی",
+      goalEn: "Strength & Muscle Building",
+      joinedAt: "2026-10-01",
+    },
+
+    membership: {
+      planName: "برنامه حرفه‌ای",
+      planNameEn: "Pro Plan",
+      startDate: "2026-10-01",
+      endDate: "2026-11-30",
+      status: "active",
+      totalDays: 60,
+      price: 1800000,
+    },
+
+    payments: [
+      {
+        id: "payment-1",
+        title: "قسط اول اشتراک حرفه‌ای",
+        titleEn: "Pro Plan — Installment #1",
+        amount: 900000,
+        date: "2026-10-01",
+        status: "paid",
+        method: "پرداخت آزمایشی",
+        methodEn: "Demo Payment",
+      },
+      {
+        id: "payment-2",
+        title: "قسط دوم اشتراک حرفه‌ای",
+        titleEn: "Pro Plan — Installment #2",
+        amount: 900000,
+        date: "2026-11-01",
+        status: "pending",
+        method: "پرداخت آزمایشی",
+        methodEn: "Demo Payment",
+      },
+    ],
+
+    bookings: [
+      {
+        id: "booking-1",
+        title: "تمرین بدنسازی",
+        titleEn: "Strength & Bodybuilding Session",
+        trainerName: "سارا محمدی",
+        trainerNameEn: "Sara Mohammadi",
+        date: "2026-11-02",
+        time: "17:00",
+        status: "confirmed",
+      },
+      {
+        id: "booking-2",
+        title: "تمرین هوازی",
+        titleEn: "Cardio Conditioning Session",
+        trainerName: "سارا محمدی",
+        trainerNameEn: "Sara Mohammadi",
+        date: "2026-11-04",
+        time: "18:00",
+        status: "pending",
+      },
+    ],
+
+    activities: [
+      {
+        id: "activity-1",
+        title: "ثبت برنامه تمرینی",
+        titleEn: "Workout Plan Assigned",
+        description: "برنامه تمرینی جدید برای شما ثبت شد.",
+        descriptionEn: "A new personalized workout plan has been assigned to you.",
+        date: "2026-10-28",
+        type: "training",
+      },
+      {
+        id: "activity-2",
+        title: "ثبت پرداخت",
+        titleEn: "Payment Recorded",
+        description: "پرداخت آزمایشی قسط اول ثبت شد.",
+        descriptionEn: "Your demo payment for Installment #1 has been confirmed.",
+        date: "2026-10-20",
+        type: "payment",
+      },
+      {
+        id: "activity-3",
+        title: "رزرو جلسه",
+        titleEn: "Session Booked",
+        description: "جلسه تمرین شما رزرو شد.",
+        descriptionEn: "Your training session reservation has been registered.",
+        date: "2026-10-18",
+        type: "booking",
+      },
+    ],
+  },
+};

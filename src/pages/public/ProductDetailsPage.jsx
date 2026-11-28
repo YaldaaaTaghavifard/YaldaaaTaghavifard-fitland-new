@@ -1,0 +1,203 @@
+import { useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import {
+  ShoppingBag,
+  Check,
+  ShieldCheck,
+  Truck,
+  RotateCcw,
+  ArrowRight,
+  ArrowLeft,
+  CreditCard,
+} from "lucide-react";
+import { useLanguage } from "../../context/LanguageContext";
+import { dataService } from "../../services/dataService";
+import MockPaymentModal from "../../components/common/MockPaymentModal";
+
+export default function ProductDetailsPage() {
+  const { id } = useParams();
+  const { t, formatCurrency, formatNumber, isRtl } = useLanguage();
+
+  const product = dataService.getProductById(id);
+  const [added, setAdded] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+
+  if (!product) {
+    return (
+      <div className="page-container text-center py-16">
+        <h2>{isRtl ? "کالای موردنظر یافت نشد." : "Product not found."}</h2>
+        <Link to="/store" className="chic-btn chic-btn-primary mt-4">
+          {isRtl ? "بازگشت به فروشگاه" : "Back to Store"}
+        </Link>
+      </div>
+    );
+  }
+
+  const displayName = isRtl ? product.name : product.nameEn || product.name;
+  const displayCat = isRtl ? product.category : product.categoryEn || product.category;
+  const displayDesc = isRtl
+    ? product.description
+    : product.descriptionEn || product.description;
+  const displayBadge = isRtl ? product.badge : product.badgeEn || product.badge;
+
+  const handleAddToCart = () => {
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2200);
+  };
+
+  return (
+    <div className="page-container product-details-page">
+      <div className="back-link-wrapper">
+        <Link to="/store" className="back-link">
+          {isRtl ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}
+          <span>{isRtl ? "بازگشت به فروشگاه" : "Back to Store"}</span>
+        </Link>
+      </div>
+
+      <div className="product-details-grid">
+        <div className="product-gallery-frame">
+          <img
+            src={product.image}
+            alt={displayName}
+            className="product-gallery-img"
+          />
+          {displayBadge && (
+            <span className="product-flag-badge">{displayBadge}</span>
+          )}
+        </div>
+
+        <div className="product-info-col">
+          <span className="product-cat-label">{displayCat}</span>
+          <h1 className="product-main-name">{displayName}</h1>
+
+          <div className="product-rating-row">
+            <div className="stars-cluster">
+              {"★".repeat(Math.round(product.rating))}
+            </div>
+            <strong>{formatNumber(product.rating)}</strong>
+            <span>
+              ({formatNumber(product.reviews)}{" "}
+              {isRtl ? "دیدگاه خریداران تاییدشده" : "verified buyer reviews"})
+            </span>
+          </div>
+
+          <div className="product-pricing-box">
+            <div className="prices-group">
+              <strong className="current-price">
+                {formatCurrency(product.price)}
+              </strong>
+              {product.originalPrice && (
+                <span className="old-strikethrough-price">
+                  {formatCurrency(product.originalPrice)}
+                </span>
+              )}
+            </div>
+            <span className="stock-status in-stock">
+              {isRtl
+                ? `✓ موجود در انبار مرکزی (${formatNumber(product.stock)} عدد)`
+                : `✓ In Stock (${formatNumber(product.stock)} units available)`}
+            </span>
+          </div>
+
+          <p className="product-long-desc">{displayDesc}</p>
+
+          <div className="product-specs-list">
+            <h4>
+              {isRtl
+                ? "مشخصات و استانداردهای کیفی:"
+                : "Quality Standards & Specifications:"}
+            </h4>
+            <ul>
+              <li>
+                <strong>{isRtl ? "متریال:" : "Material:"}</strong>{" "}
+                {isRtl
+                  ? "درجه ۱ صادراتی، بدون بو و حساسیت پوستی"
+                  : "Export-grade, hypoallergenic, odor-free build"}
+              </li>
+              <li>
+                <strong>{isRtl ? "گارانتی:" : "Warranty:"}</strong>{" "}
+                {isRtl
+                  ? "۶ ماه تعویض بی‌قیدوشرط فیت‌لند"
+                  : "6-month unconditional FitLand replacement warranty"}
+              </li>
+              <li>
+                <strong>{isRtl ? "ارسال:" : "Shipping:"}</strong>{" "}
+                {isRtl
+                  ? "ارسال فوری ۲ ساعته در شهر یزد / ۲ روزه سراسر کشور"
+                  : "2-hour express in Yazd / 2-day nationwide shipping"}
+              </li>
+              <li>
+                <strong>{isRtl ? "امکان خرید اقساطی:" : "Installments:"}</strong>{" "}
+                {isRtl
+                  ? "بله، در اقساط ۲ تا ۴ ماهه بدون سود"
+                  : "Yes — 2 to 4 interest-free monthly installments"}
+              </li>
+            </ul>
+          </div>
+
+          <div className="product-actions-group">
+            <button
+              type="button"
+              className="chic-btn chic-btn-ghost btn-lg"
+              onClick={handleAddToCart}
+            >
+              {added ? (
+                <>
+                  <Check size={18} className="text-emerald-500" />
+                  <span className="text-emerald-500">{t("addedToCart")}</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag size={18} />
+                  <span>{t("addToCart")}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="chic-btn chic-btn-primary btn-lg"
+              onClick={() => setIsPaymentModalOpen(true)}
+            >
+              <CreditCard size={18} />
+              <span>
+                {isRtl
+                  ? "خرید فوری (نقدی یا اقساطی)"
+                  : "Instant Buy (Full or Installments)"}
+              </span>
+            </button>
+          </div>
+
+          <div className="trust-features-strip">
+            <div className="trust-feat-item">
+              <Truck size={18} />
+              <span>{isRtl ? "ارسال سریع و مطمئن" : "Fast & Safe Delivery"}</span>
+            </div>
+            <div className="trust-feat-item">
+              <ShieldCheck size={18} />
+              <span>{isRtl ? "تضمین اصالت کالا" : "Verified Authenticity"}</span>
+            </div>
+            <div className="trust-feat-item">
+              <RotateCcw size={18} />
+              <span>{isRtl ? "۷ روز ضمانت بازگشت" : "7-Day Return Guarantee"}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <MockPaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        item={{
+          title: product.name,
+          titleEn: product.nameEn,
+          price: product.price,
+          type: "product",
+        }}
+        onSuccess={() => {
+          dataService.updateProductStock(product.id, -1);
+        }}
+      />
+    </div>
+  );
+}
