@@ -3,6 +3,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+<BrowserRouter basename="/YaldaaaTaghavifard-fitland-new">
 
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
