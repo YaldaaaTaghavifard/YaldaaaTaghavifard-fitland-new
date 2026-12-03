@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ShoppingBag,
@@ -17,147 +17,23 @@ import {
   ArrowRight,
   ArrowLeft,
   Eye,
+  AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { dataService } from "../../services/dataService";
+import MockPaymentModal from "../../components/common/MockPaymentModal";
 
-const initialProducts = [
-  {
-    id: "prod-1",
-    name: "دمبل متغیر ۱۲ حالته حرفه‌ای",
-    nameEn: "Pro 12-Mode Adjustable Dumbbell",
-    categoryKey: "equipment",
-    category: "تجهیزات",
-    categoryEn: "Equipment",
-    price: 1850000,
-    originalPrice: 2200000,
-    badge: "پرفروش",
-    badgeEn: "Best Seller",
-    rating: 4.9,
-    reviews: 58,
-    specs: "تنظیم وزن سریع ۲.۵ تا ۲۴ کیلوگرم با روکش ضدزنگ و ارگونومیک",
-    specsEn: "Quick-dial adjustment from 2.5 to 24 kg with ergonomic anti-rust grip",
-    image: "https://images.unsplash.com/photo-1586401100295-7a8096fd231a?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-2",
-    name: "مت یوگا TPE دولایه ضدلغزش",
-    nameEn: "Dual-Layer Anti-Slip TPE Yoga Mat",
-    categoryKey: "gear",
-    category: "لوازم ورزشی",
-    categoryEn: "Training Gear",
-    price: 650000,
-    originalPrice: 780000,
-    badge: "پیشنهاد مربی",
-    badgeEn: "Coach Pick",
-    rating: 4.8,
-    reviews: 42,
-    specs: "ضخامت ۸ میلی‌متر، متریال آنتی‌باکتریال و کاملاً ضدلغزش",
-    specsEn: "8mm high-density antibacterial cushioning with non-slip texture",
-    image: "https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-3",
-    name: "شیکر و قمقمه مات ورزشی ۷۰۰ml",
-    nameEn: "Matte Leak-Proof Gym Shaker 700ml",
-    categoryKey: "accessories",
-    category: "لوازم جانبی",
-    categoryEn: "Accessories",
-    price: 320000,
-    originalPrice: 390000,
-    badge: "تخفیف ویژه",
-    badgeEn: "Special Offer",
-    rating: 4.7,
-    reviews: 31,
-    specs: "دوجداره عایق، بدون نشتی به همراه توری همزن استیل ضدزنگ",
-    specsEn: "Double-wall insulated, 100% leak-proof with stainless steel mixing ball",
-    image: "https://images.unsplash.com/photo-1544816155-12df9643f363?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-4",
-    name: "پک ۵ عددی کش‌های مقاومتی لوپ",
-    nameEn: "5-Piece Resistance Loop Band Set",
-    categoryKey: "equipment",
-    category: "تجهیزات",
-    categoryEn: "Equipment",
-    price: 280000,
-    originalPrice: 340000,
-    badge: "محبوب",
-    badgeEn: "Popular",
-    rating: 4.9,
-    reviews: 64,
-    specs: "۵ سطح کشسانی مختلف از سبک تا سنگین با کیف مخصوص حمل",
-    specsEn: "5 progressive resistance bands from light to heavy with carry pouch",
-    image: "https://images.unsplash.com/photo-1598289431512-b97b0917affc?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-5",
-    name: "طناب ورزشی سرعتی بلبرینگی",
-    nameEn: "Pro Bearing Speed Jump Rope",
-    categoryKey: "accessories",
-    category: "لوازم جانبی",
-    categoryEn: "Accessories",
-    price: 190000,
-    originalPrice: null,
-    badge: "ارسال سریع",
-    badgeEn: "Fast Delivery",
-    rating: 4.6,
-    reviews: 19,
-    specs: "سیم فولادی روکش‌دار با قابلیت تنظیم طول و چرخش ۳۶۰ درجه",
-    specsEn: "Coated steel cable with 360° dual bearings and adjustable length",
-    image: "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-6",
-    name: "دستکش بدنسازی چرم تنفسی با مچ‌بند",
-    nameEn: "Breathable Leather Lifting Gloves",
-    categoryKey: "gear",
-    category: "لوازم ورزشی",
-    categoryEn: "Training Gear",
-    price: 490000,
-    originalPrice: 590000,
-    badge: "کیفیت برتر",
-    badgeEn: "Top Quality",
-    rating: 4.8,
-    reviews: 27,
-    specs: "پد ژله‌ای ضدتاول کف دست همراه مچ‌بند کشی بلند حمایتی",
-    specsEn: "Anti-blister gel palms with integrated wrist support wraps",
-    image: "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-7",
-    name: "فوم رولر ماساژ عضلانی ریکاوری",
-    nameEn: "Deep-Tissue Recovery Foam Roller",
-    categoryKey: "equipment",
-    category: "تجهیزات",
-    categoryEn: "Equipment",
-    price: 520000,
-    originalPrice: null,
-    badge: "جدید",
-    badgeEn: "New Arrival",
-    rating: 4.7,
-    reviews: 15,
-    specs: "طراحی برجسته ارگونومیک مناسب رفع گرفتگی و تسریع ریکاوری",
-    specsEn: "Ergonomic textured surface engineered to release knots and speed recovery",
-    image: "https://images.unsplash.com/photo-1600881333168-2ef49b341f30?w=700&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "prod-8",
-    name: "مچ‌بند هوشمند ورزشی ضدآب",
-    nameEn: "Waterproof Smart Fitness Band",
-    categoryKey: "accessories",
-    category: "لوازم جانبی",
-    categoryEn: "Accessories",
-    price: 2450000,
-    originalPrice: 2890000,
-    badge: "فناوری روز",
-    badgeEn: "Smart Tech",
-    rating: 4.9,
-    reviews: 83,
-    specs: "سنجش ضربان قلب، کالری‌سنج و پایش هوشمند حرکات ورزشی",
-    specsEn: "Real-time heart rate, calorie burn, and automated workout tracking",
-    image: "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?w=700&auto=format&fit=crop&q=80",
-  },
-];
+const CATEGORY_MAP = {
+  تجهیزات: "equipment",
+  Equipment: "equipment",
+  "لوازم ورزشی": "gear",
+  Gear: "gear",
+  "Training Gear": "gear",
+  "لوازم جانبی": "accessories",
+  Accessories: "accessories",
+  Bottles: "accessories",
+};
 
 const categoryDefs = [
   { key: "all", fa: "همه", en: "All" },
@@ -167,16 +43,47 @@ const categoryDefs = [
 ];
 
 function StorePage() {
-  const { t, isRtl, dir, formatNumber } = useLanguage();
+  const { t, language, isRtl, dir, formatNumber } = useLanguage();
+  const [products, setProducts] = useState(() => dataService.getProducts());
+  const [cart, setCart] = useState(() => dataService.getCart());
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
-  const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [addedItemIds, setAddedItemIds] = useState({});
   const [wishlist, setWishlist] = useState([]);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
-  const [orderCompleted, setOrderCompleted] = useState(false);
+  const [storeAlert, setStoreAlert] = useState(null); // { type: 'error' | 'success', text }
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+
+  useEffect(() => {
+    const syncData = () => {
+      setProducts(dataService.getProducts());
+      setCart(dataService.getCart());
+    };
+    window.addEventListener("fitland_data_change", syncData);
+    return () => window.removeEventListener("fitland_data_change", syncData);
+  }, []);
+
+  const showAlert = (type, text) => {
+    setStoreAlert({ type, text });
+    setTimeout(() => setStoreAlert(null), 5000);
+  };
+
+  const normalizedProducts = useMemo(
+    () =>
+      products.map((p) => ({
+        ...p,
+        categoryKey:
+          p.categoryKey ||
+          CATEGORY_MAP[p.category] ||
+          CATEGORY_MAP[p.categoryEn] ||
+          "accessories",
+        specs: p.specs || p.description || "",
+        specsEn: p.specsEn || p.descriptionEn || p.description || "",
+      })),
+    [products]
+  );
 
   const toggleWishlist = (id) => {
     setWishlist((prev) =>
@@ -184,41 +91,31 @@ function StorePage() {
     );
   };
 
-  const addToCart = (product) => {
-    setCart((current) => {
-      const existing = current.find((item) => item.id === product.id);
-      if (existing) {
-        return current.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
-      return [...current, { ...product, quantity: 1 }];
-    });
-
+  const handleAddToCart = (product) => {
+    const res = dataService.addToCart(product.id, 1, language);
+    if (!res.success) {
+      showAlert("error", res.message);
+      return;
+    }
+    setCart(res.cart);
     setAddedItemIds((prev) => ({ ...prev, [product.id]: true }));
     setTimeout(() => {
       setAddedItemIds((prev) => ({ ...prev, [product.id]: false }));
-    }, 1600);
+    }, 1500);
   };
 
   const updateQuantity = (id, delta) => {
-    setCart((current) =>
-      current
-        .map((item) => {
-          if (item.id === id) {
-            const nextQty = item.quantity + delta;
-            return nextQty > 0 ? { ...item, quantity: nextQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean)
-    );
+    const res = dataService.updateCartQuantity(id, delta, language);
+    if (!res.success && res.message) {
+      showAlert("error", res.message);
+      return;
+    }
+    setCart(res.cart);
   };
 
   const removeFromCart = (id) => {
-    setCart((current) => current.filter((item) => item.id !== id));
+    const updated = dataService.removeFromCart(id);
+    setCart(updated);
   };
 
   const cartTotalCount = useMemo(
@@ -233,16 +130,16 @@ function StorePage() {
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return initialProducts
+    return normalizedProducts
       .filter((product) => {
         const matchesSearch =
           !q ||
           product.name.toLowerCase().includes(q) ||
-          product.nameEn.toLowerCase().includes(q) ||
+          (product.nameEn || "").toLowerCase().includes(q) ||
           product.specs.toLowerCase().includes(q) ||
           product.specsEn.toLowerCase().includes(q) ||
-          product.category.toLowerCase().includes(q) ||
-          product.categoryEn.toLowerCase().includes(q);
+          (product.category || "").toLowerCase().includes(q) ||
+          (product.categoryEn || "").toLowerCase().includes(q);
         const matchesCategory =
           category === "all" || product.categoryKey === category;
         return matchesSearch && matchesCategory;
@@ -250,19 +147,31 @@ function StorePage() {
       .sort((a, b) => {
         if (sortBy === "price-low") return a.price - b.price;
         if (sortBy === "price-high") return b.price - a.price;
-        if (sortBy === "rating") return b.rating - a.rating;
-        return b.reviews - a.reviews;
+        if (sortBy === "rating") return (b.rating || 0) - (a.rating || 0);
+        return (b.reviews || 0) - (a.reviews || 0);
       });
-  }, [search, category, sortBy]);
+  }, [normalizedProducts, search, category, sortBy]);
 
-  const handleCheckout = () => {
-    setOrderCompleted(true);
-    setCart([]);
-    setTimeout(() => {
-      setOrderCompleted(false);
-      setIsCartOpen(false);
-    }, 2500);
+  const handleOpenCheckout = () => {
+    if (cart.length === 0) {
+      showAlert(
+        "error",
+        isRtl ? "سبد خرید شما خالی است." : "Your shopping cart is empty."
+      );
+      return;
+    }
+    setIsCartOpen(false);
+    setIsCheckoutOpen(true);
   };
+
+  const checkoutTitleFa =
+    cart.length === 1
+      ? cart[0].name
+      : `سفارش فروشگاه فیت‌لند (${formatNumber(cartTotalCount)} کالا)`;
+  const checkoutTitleEn =
+    cart.length === 1
+      ? cart[0].nameEn || cart[0].name
+      : `FitLand Store Order (${cartTotalCount} items)`;
 
   return (
     <div className="store-page-wrapper">
@@ -272,8 +181,8 @@ function StorePage() {
             <Sparkles size={16} />
             <span>
               {isRtl
-                ? "تجهیزات اورجینال و استاندارد تناسب اندام"
-                : "Authentic Certified Fitness Equipment"}
+                ? "فروشگاه متصل به موجودی انبار و سفارش‌های پنل عضو"
+                : "Connected Store with Live Inventory & Order Tracking"}
             </span>
           </div>
           <h1>
@@ -293,21 +202,21 @@ function StorePage() {
             <div className="perk-item">
               <Truck size={18} />
               <span>
-                {isRtl ? "ارسال سریع سراسر کشور" : "Fast Nationwide Delivery"}
+                {isRtl ? "کنترل لحظه‌ای موجودی انبار" : "Live Stock Validation"}
               </span>
             </div>
             <div className="perk-divider" />
             <div className="perk-item">
               <ShieldCheck size={18} />
               <span>
-                {isRtl ? "ضمانت اصالت و سلامت فیزیکی" : "Authenticity Guarantee"}
+                {isRtl ? "صدور فاکتور یکتا + کد تخفیف" : "Unique Invoices + Coupons"}
               </span>
             </div>
             <div className="perk-divider" />
             <div className="perk-item">
               <RotateCcw size={18} />
               <span>
-                {isRtl ? "۷ روز ضمانت بازگشت وجه" : "7-Day Return Policy"}
+                {isRtl ? "ثبت خودکار در «سفارش‌های من»" : "Auto-Synced to My Orders"}
               </span>
             </div>
           </div>
@@ -315,6 +224,27 @@ function StorePage() {
       </section>
 
       <div className="container store-main-content">
+        {storeAlert && (
+          <div
+            className={`p2-store-alert ${storeAlert.type}`}
+            role="status"
+          >
+            {storeAlert.type === "success" ? (
+              <CheckCircle2 size={18} />
+            ) : (
+              <AlertCircle size={18} />
+            )}
+            <span>{storeAlert.text}</span>
+            <button
+              type="button"
+              onClick={() => setStoreAlert(null)}
+              aria-label={isRtl ? "بستن" : "Close"}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
         <div className="store-toolbar-modern">
           <div className="store-search-wrap">
             <Search size={19} className="search-icon" />
@@ -386,8 +316,9 @@ function StorePage() {
               <span className="cat-count">
                 {formatNumber(
                   item.key === "all"
-                    ? initialProducts.length
-                    : initialProducts.filter((p) => p.categoryKey === item.key).length
+                    ? normalizedProducts.length
+                    : normalizedProducts.filter((p) => p.categoryKey === item.key)
+                        .length
                 )}
               </span>
             </button>
@@ -398,9 +329,10 @@ function StorePage() {
           {filteredProducts.map((product) => {
             const isAdded = addedItemIds[product.id];
             const isFav = wishlist.includes(product.id);
-            const pName = isRtl ? product.name : product.nameEn;
-            const pCat = isRtl ? product.category : product.categoryEn;
-            const pBadge = isRtl ? product.badge : product.badgeEn;
+            const outOfStock = product.stock <= 0;
+            const pName = isRtl ? product.name : product.nameEn || product.name;
+            const pCat = isRtl ? product.category : product.categoryEn || product.category;
+            const pBadge = isRtl ? product.badge : product.badgeEn || product.badge;
             const pSpecs = isRtl ? product.specs : product.specsEn;
 
             return (
@@ -413,8 +345,12 @@ function StorePage() {
                     className="product-photo"
                   />
 
-                  {pBadge && (
-                    <span className="product-flag-badge">{pBadge}</span>
+                  {outOfStock ? (
+                    <span className="product-flag-badge out-of-stock">
+                      {isRtl ? "ناموجود" : "Out of Stock"}
+                    </span>
+                  ) : (
+                    pBadge && <span className="product-flag-badge">{pBadge}</span>
                   )}
 
                   <button
@@ -448,17 +384,31 @@ function StorePage() {
                 <div className="product-body">
                   <div className="product-meta-row">
                     <span className="product-cat-tag">{pCat}</span>
-                    <div className="product-rating">
-                      <Star size={14} className="star-icon" fill="currentColor" />
-                      <span>{formatNumber(product.rating)}</span>
-                      <small>({formatNumber(product.reviews)})</small>
-                    </div>
+                    <span
+                      className={`p2-stock-chip ${
+                        outOfStock ? "empty" : product.stock <= 5 ? "low" : ""
+                      }`}
+                    >
+                      {outOfStock
+                        ? isRtl
+                          ? "اتمام موجودی"
+                          : "Out of stock"
+                        : isRtl
+                        ? `موجودی: ${formatNumber(product.stock)}`
+                        : `Stock: ${formatNumber(product.stock)}`}
+                    </span>
                   </div>
 
                   <h3 className="product-headline">
                     <Link to={`/store/${product.id}`}>{pName}</Link>
                   </h3>
                   <p className="product-subtext">{pSpecs}</p>
+
+                  <div className="product-rating" style={{ marginBottom: 10 }}>
+                    <Star size={14} className="star-icon" fill="currentColor" />
+                    <span>{formatNumber(product.rating || 4.8)}</span>
+                    <small>({formatNumber(product.reviews || 0)})</small>
+                  </div>
 
                   <div className="product-footer-row">
                     <div className="product-pricing">
@@ -475,10 +425,13 @@ function StorePage() {
 
                     <button
                       type="button"
+                      disabled={outOfStock}
                       className={`product-buy-button ${isAdded ? "added" : ""}`}
-                      onClick={() => addToCart(product)}
+                      onClick={() => handleAddToCart(product)}
                     >
-                      {isAdded ? (
+                      {outOfStock ? (
+                        <span>{isRtl ? "ناموجود" : "Sold Out"}</span>
+                      ) : isAdded ? (
                         <>
                           <Check size={18} />
                           <span>{isRtl ? "اضافه شد" : "Added"}</span>
@@ -529,7 +482,7 @@ function StorePage() {
         </div>
       </div>
 
-      {/* Cart Drawer */}
+      {/* Persisted Cart Drawer */}
       {isCartOpen && (
         <div className="cart-backdrop" onClick={() => setIsCartOpen(false)}>
           <div
@@ -554,23 +507,7 @@ function StorePage() {
               </button>
             </div>
 
-            {orderCompleted ? (
-              <div className="cart-success-state">
-                <div className="success-icon-wrap">
-                  <Check size={36} />
-                </div>
-                <h3>
-                  {isRtl
-                    ? "سفارش آزمایشی با موفقیت ثبت شد!"
-                    : "Demo Order Placed Successfully!"}
-                </h3>
-                <p>
-                  {isRtl
-                    ? "از خرید شما در نسخه نمایشی فیت‌لند متشکریم."
-                    : "Thank you for testing the FitLand academic demo store."}
-                </p>
-              </div>
-            ) : cart.length === 0 ? (
+            {cart.length === 0 ? (
               <div className="cart-empty-body">
                 <ShoppingBag size={52} className="empty-cart-icon" />
                 <p>{t("cartEmpty")}</p>
@@ -589,11 +526,11 @@ function StorePage() {
                     <div className="cart-line-item" key={item.id}>
                       <img
                         src={item.image}
-                        alt={isRtl ? item.name : item.nameEn}
+                        alt={isRtl ? item.name : item.nameEn || item.name}
                         className="cart-item-thumb"
                       />
                       <div className="cart-item-info">
-                        <h4>{isRtl ? item.name : item.nameEn}</h4>
+                        <h4>{isRtl ? item.name : item.nameEn || item.name}</h4>
                         <div className="cart-item-price-unit">
                           {formatNumber(item.price)} {t("currency")}
                         </div>
@@ -634,14 +571,14 @@ function StorePage() {
                     <Truck size={16} />
                     <span>
                       {isRtl
-                        ? "ارسال رایگان ویژه سفارش‌های فیت‌لند"
-                        : "Free shipping on FitLand demo orders"}
+                        ? "کدهای تخفیف (FITLAND10 / WELCOME15) در مرحله تسویه قابل اعمال هستند"
+                        : "Demo coupons (FITLAND10 / WELCOME15) can be applied at checkout"}
                     </span>
                   </div>
 
                   <div className="cart-total-row">
                     <span>
-                      {isRtl ? "مبلغ قابل پرداخت:" : "Total Payable:"}
+                      {isRtl ? "جمع سبد خرید:" : "Cart Subtotal:"}
                     </span>
                     <strong>
                       {formatNumber(cartTotalPrice)} {t("currency")}
@@ -651,7 +588,7 @@ function StorePage() {
                   <button
                     type="button"
                     className="btn btn-primary cart-checkout-btn"
-                    onClick={handleCheckout}
+                    onClick={handleOpenCheckout}
                   >
                     {t("checkout")}
                     {isRtl ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
@@ -703,9 +640,9 @@ function StorePage() {
 
                 <div className="product-rating" style={{ margin: "10px 0 16px" }}>
                   <Star size={16} className="star-icon" fill="currentColor" />
-                  <strong>{formatNumber(quickViewProduct.rating)}</strong>
+                  <strong>{formatNumber(quickViewProduct.rating || 4.8)}</strong>
                   <span>
-                    ({formatNumber(quickViewProduct.reviews)}{" "}
+                    ({formatNumber(quickViewProduct.reviews || 0)}{" "}
                     {isRtl ? "دیدگاه کاربران" : "user reviews"})
                   </span>
                 </div>
@@ -719,24 +656,16 @@ function StorePage() {
                     <Check size={16} color="var(--primary)" />
                     <span>
                       {isRtl
-                        ? "ارسال سریع اکسپرس در بسته‌بندی ایمن"
-                        : "Fast express delivery in protective packaging"}
+                        ? `موجودی لحظه‌ای انبار: ${formatNumber(quickViewProduct.stock)} عدد`
+                        : `Live inventory stock: ${formatNumber(quickViewProduct.stock)} units`}
                     </span>
                   </div>
                   <div>
                     <Check size={16} color="var(--primary)" />
                     <span>
                       {isRtl
-                        ? "تست و اصالت فیزیکی قبل از ارسال"
-                        : "Quality & authenticity verified before dispatch"}
-                    </span>
-                  </div>
-                  <div>
-                    <Check size={16} color="var(--primary)" />
-                    <span>
-                      {isRtl
-                        ? "پشتیبانی و مشاوره رایگان تمرینی"
-                        : "Complimentary coach gear sizing guidance"}
+                        ? "کسر خودکار انبار و صدور سفارش پس از پرداخت دمو"
+                        : "Automatic stock deduction & order tracking upon demo checkout"}
                     </span>
                   </div>
                 </div>
@@ -756,21 +685,50 @@ function StorePage() {
 
                 <button
                   type="button"
+                  disabled={quickViewProduct.stock <= 0}
                   className="btn btn-primary"
                   style={{ width: "100%", padding: "14px", marginTop: "16px" }}
                   onClick={() => {
-                    addToCart(quickViewProduct);
+                    handleAddToCart(quickViewProduct);
                     setQuickViewProduct(null);
                   }}
                 >
                   <ShoppingBag size={18} />
-                  {t("addToCart")}
+                  {quickViewProduct.stock <= 0
+                    ? isRtl
+                      ? "ناموجود"
+                      : "Out of Stock"
+                    : t("addToCart")}
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {/* Real Transactional MockPaymentModal for Store Cart */}
+      <MockPaymentModal
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        item={{
+          title: checkoutTitleFa,
+          titleEn: checkoutTitleEn,
+          price: cartTotalPrice,
+          type: "product",
+          items: cart,
+        }}
+        onSuccess={(inv, ord) => {
+          dataService.clearCart();
+          setCart([]);
+          setProducts(dataService.getProducts());
+          showAlert(
+            "success",
+            isRtl
+              ? `سفارش ${ord.id} و فاکتور ${inv.id} با موفقیت ثبت شد و موجودی انبار به‌روزرسانی گردید.`
+              : `Order ${ord.id} and invoice ${inv.id} recorded successfully; inventory updated.`
+          );
+        }}
+      />
     </div>
   );
 }

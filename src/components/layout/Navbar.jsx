@@ -17,6 +17,7 @@ export default function Navbar() {
     { title: t("navPlans"), path: "/plans" },
     { title: t("navTrainers"), path: "/trainers" },
     { title: t("navClasses"), path: "/classes" },
+    { title: t("navExercises"), path: "/exercises" },
     { title: t("navStore"), path: "/store" },
     {
       title: t("navBusinessCase"),

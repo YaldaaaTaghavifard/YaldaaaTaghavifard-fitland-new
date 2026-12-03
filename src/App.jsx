@@ -10,6 +10,7 @@ import PlansPage from "./pages/public/PlansPage";
 import TrainersPage from "./pages/public/TrainersPage";
 import ClassesPage from "./pages/public/ClassesPage";
 import ClassDetailsPage from "./pages/public/ClassDetailsPage";
+import ExercisesPage from "./pages/public/ExercisesPage";
 import StorePage from "./pages/public/StorePage";
 import ProductDetailsPage from "./pages/public/ProductDetailsPage";
 import BusinessCasePage from "./pages/public/BusinessCasePage";
@@ -42,6 +43,7 @@ import TrainerReports from "./pages/trainer/TrainerReports";
 import {
   MemberBookings,
   MemberPayments,
+  MemberOrders,
 } from "./pages/member/MemberWorkspacePages";
 
 function UnauthorizedPage() {
@@ -79,6 +81,8 @@ function App() {
         <Route path="/trainers" element={<TrainersPage />} />
         <Route path="/classes" element={<ClassesPage />} />
         <Route path="/classes/:id" element={<ClassDetailsPage />} />
+        <Route path="/exercises" element={<ExercisesPage />} />
+        <Route path="/exercises/:id" element={<ExercisesPage />} />
         <Route path="/store" element={<StorePage />} />
         <Route path="/store/:id" element={<ProductDetailsPage />} />
         <Route path="/business-case" element={<BusinessCasePage />} />
@@ -102,6 +106,7 @@ function App() {
           <Route path="nutrition" element={<MemberNutrition />} />
           <Route path="measurements" element={<MemberMeasurements />} />
           <Route path="bookings" element={<MemberBookings />} />
+          <Route path="orders" element={<MemberOrders />} />
           <Route path="payments" element={<MemberPayments />} />
         </Route>
       </Route>
@@ -136,6 +141,7 @@ function App() {
           <Route path="users" element={<AdminDashboard section="users" />} />
           <Route path="memberships" element={<AdminDashboard section="memberships" />} />
           <Route path="products" element={<AdminDashboard section="products" />} />
+          <Route path="exercises" element={<AdminDashboard section="exercises" />} />
         </Route>
       </Route>
 

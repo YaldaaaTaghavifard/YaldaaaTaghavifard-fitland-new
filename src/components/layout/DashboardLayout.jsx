@@ -80,6 +80,11 @@ export default function DashboardLayout() {
         icon: CalendarDays,
       },
       {
+        title: isRtl ? "سفارش‌های من" : "My Orders",
+        path: "/member/orders",
+        icon: ShoppingBag,
+      },
+      {
         title: t("myPayments"),
         path: "/member/payments",
         icon: CreditCard,
@@ -88,6 +93,11 @@ export default function DashboardLayout() {
         title: t("navClasses"),
         path: "/classes",
         icon: CalendarDays,
+      },
+      {
+        title: t("navExercises"),
+        path: "/exercises",
+        icon: Dumbbell,
       },
       {
         title: t("navStore"),
@@ -119,6 +129,11 @@ export default function DashboardLayout() {
         icon: Activity,
       },
       {
+        title: t("navExercises"),
+        path: "/exercises",
+        icon: Dumbbell,
+      },
+      {
         title: t("navClasses"),
         path: "/classes",
         icon: CalendarDays,
@@ -146,6 +161,11 @@ export default function DashboardLayout() {
         title: t("productManagement"),
         path: "/admin/products",
         icon: ShoppingBag,
+      },
+      {
+        title: t("exerciseManagement"),
+        path: "/admin/exercises",
+        icon: Dumbbell,
       },
       {
         title: t("navBusinessCase"),

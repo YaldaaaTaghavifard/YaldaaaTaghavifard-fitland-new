@@ -18,6 +18,7 @@ const KEYS = {
   MEASUREMENTS: `${STORAGE_PREFIX}measurements`,
   PRODUCTS: `${STORAGE_PREFIX}products`,
   ORDERS: `${STORAGE_PREFIX}orders`,
+  CART: `${STORAGE_PREFIX}cart`,
   INVOICES: `${STORAGE_PREFIX}invoices`,
   INSTALLMENTS: `${STORAGE_PREFIX}installments`,
   RATINGS: `${STORAGE_PREFIX}ratings`,
@@ -25,6 +26,60 @@ const KEYS = {
   BMC: `${STORAGE_PREFIX}business_model_canvas`,
   BMC_EN: `${STORAGE_PREFIX}business_model_canvas_en`,
 };
+
+const defaultCoupons = [
+  {
+    code: "FITLAND10",
+    percent: 10,
+    minAmount: 0,
+    labelFa: "۱۰٪ تخفیف ویژه اعضای فیت‌لند",
+    labelEn: "10% FitLand Member Discount",
+  },
+  {
+    code: "WELCOME15",
+    percent: 15,
+    minAmount: 300000,
+    labelFa: "۱۵٪ تخفیف خوش‌آمدگویی (حداقل خرید ۳۰۰ هزار تومان)",
+    labelEn: "15% Welcome Discount (Min. 300,000 Toman)",
+  },
+  {
+    code: "YAZD20",
+    percent: 20,
+    minAmount: 500000,
+    labelFa: "۲۰٪ تخفیف ویژه دانشجویی دانشگاه یزد (حداقل خرید ۵۰۰ هزار تومان)",
+    labelEn: "20% Yazd University Student Offer (Min. 500,000 Toman)",
+  },
+];
+
+const defaultOrders = [
+  {
+    id: "ORD-2026-001",
+    memberId: "member-1",
+    memberName: "علی رضایی",
+    orderType: "membership",
+    planId: "plan-quarterly",
+    title: "اشتراک سه‌ماهه طلایی فیت‌لند",
+    titleEn: "Quarterly Gold Membership",
+    items: [
+      {
+        id: "plan-quarterly",
+        name: "اشتراک سه‌ماهه طلایی فیت‌لند",
+        nameEn: "Quarterly Gold Membership",
+        quantity: 1,
+        unitPrice: 3200000,
+      },
+    ],
+    subtotal: 3200000,
+    couponCode: null,
+    discountAmount: 0,
+    finalAmount: 3200000,
+    paymentMode: "installment",
+    invoiceId: "inv-2026-001",
+    receiptId: "REC-994820",
+    status: "processing",
+    createdAt: "2026-10-01",
+  },
+];
 
 // Initial Seed Data
 const defaultUsers = [
@@ -373,8 +428,8 @@ const defaultInvoices = [
     installmentsCount: 2,
     installmentAmount: 1000000,
     status: "active", // active, completed, overdue
-    paidTotal: 1200000,
-    remainingDebt: 2000000,
+    paidTotal: 2200000,
+    remainingDebt: 1000000,
     createdAt: "2026-10-01",
     installments: [
       {
@@ -401,115 +456,113 @@ const defaultInvoices = [
 
 const defaultBMC = {
   customerSegments: [
-    "ورزشکاران مبتدی تا حرفه‌ای جویای برنامه اختصاصی",
-    "کارمندان و افراد پرمشغله نیازمند تمرین منعطف و پایش آنلاین",
-    "مربیان بدنسازی و فیتنس که به دنبال مدیریت مدرن شاگردان هستند",
-    "باشگاه‌های ورزشی متقاضی سامانه رزرو و مدیریت اشتراک B2B",
+    "باشگاه‌های ورزشی و استودیوهای تندرستی (مشتری اصلی B2B)",
+    "ورزشکاران و اعضای باشگاه‌ها (مصرف‌کننده نهایی B2C)",
+    "مربیان ورزشی و متخصصان تغذیه (ارائه‌دهندگان خدمات تخصصی)",
   ],
   valuePropositions: [
-    "یکپارچگی کامل برنامه تمرینی، غذایی، رزرو و اندازه‌گیری در یک داشبورد",
-    "سیستم پرداخت اقساطی منعطف جهت کاهش فشار هزینه ورزشکار",
-    "امکان ارتباط مستقیم و پایش عملکرد توسط مربی بدون نیاز به پیام‌رسان‌های متفرقه",
-    "فروشگاه تجهیزات استاندارد متصل به برنامه‌های تمرینی",
+    "مدیریت یکپارچه خدمات باشگاه، اعضا، مربیان و سوابق در یک سامانه واحد",
+    "کاهش تعاملات پراکنده، رزرو آنلاین بدون تداخل زمانی و کنترل هوشمند ظرفیت",
+    "مسیر یکپارچه تمرین، تغذیه، اندازه‌گیری بدنی و شفافیت پرداخت اقساطی دمو برای ورزشکار",
+    "ابزار تدوین و پیگیری ساختاریافته برنامه شاگردان برای مربیان",
   ],
   channels: [
-    "وب‌اپلیکیشن واکنش‌گرا (PWA/Responsive Web)",
-    "معرفی از طریق مربیان و اینفلوئنسرهای تندرستی",
-    "سئو محتوایی و شبکه‌های اجتماعی (اینستاگرام، لینکدین)",
-    "همکاری مستقیم با باشگاه‌های فیزیکی",
+    "وب‌اپلیکیشن واکنش‌گرا (دسکتاپ و موبایل با پشتیبانی فارسی/انگلیسی)",
+    "ارتباط مستقیم و فروش B2B به مدیران باشگاه‌های ورزشی",
+    "شبکه‌های اجتماعی، معرفی از سوی مربیان و محتوای آموزشی تندرستی",
+    "اپلیکیشن موبایل اختصاصی در فازهای توسعه آتی",
   ],
   customerRelationships: [
-    "سلف‌سرویس دیجیتال با پشتیبانی چت و تیکت",
-    "پیگیری خودکار اعضای بدون فعالیت توسط مربی",
-    "سیستم پاداش و اعطای نشان مربی و عضو برتر ماه",
-    "گزارش‌های دوره‌ای پیشرفت بدنی و نمودارهای تشویقی",
+    "پنل‌های کاربری اختصاصی و سلف‌سرویس مبتنی بر نقش (عضو، مربی، مدیر)",
+    "پشتیبانی فنی و راهنمایی راه‌اندازی برای باشگاه‌ها و مربیان",
+    "اعلان‌ها، یادآوری سررسید اقساط و پیگیری منظم شاگردان توسط مربی",
+    "شفافیت سوابق، فاکتورها و ارزیابی کیفی مربیان",
   ],
   revenueStreams: [
-    "فروش اشتراک‌های ماهانه، سه‌ماهه و سالانه (درآمد تکرارشونده MRR)",
-    "کارمزد تراکنش رزرو کلاس‌ها و جلسات مربیگری خصوصی (۱۰٪)",
-    "فروش تجهیزات، پوشاک و مکمل‌ها از فروشگاه اختصاصی",
-    "اشتراک سازمانی B2B برای باشگاه‌ها و شرکت‌ها",
+    "اشتراک نرم‌افزاری دوره‌ای باشگاه‌ها (مدل اصلی B2B SaaS)",
+    "کارمزد تراکنش رزرو کلاس‌ها (مکمل؛ مشروط به توجیه اقتصادی و شفافیت)",
+    "اشتراک‌های ویژه و خدمات ارزش‌افزوده (تحلیل پیشرفته و امکانات مربیگری)",
+    "مارک‌آپ و حاشیه فروش محصولات و تجهیزات ورزشی در فروشگاه اختصاصی",
   ],
   keyResources: [
-    "پلتفرم نرم‌افزاری و دیتابیس هوشمند فیت‌لند",
-    "شبکه مربیان تاییدشده و دارای مدرک فدراسیون",
-    "پایگاه دانش تمرینات و الگوهای غذایی استاندارد",
-    "برند و اعتماد کاربران در جامعه سلامت",
+    "نرم‌افزار و موتور رزرو، اقساط و مدیریت نقش‌های فیت‌لند",
+    "زیرساخت ابری، امنیت دسترسی و پایگاه داده ساختاریافته",
+    "تیم توسعه نرم‌افزار، طراحی تجربه کاربری و پشتیبانی",
+    "شبکه شرکا شامل باشگاه‌ها، مربیان تاییدشده و تامین‌کنندگان تجهیزات",
   ],
   keyActivities: [
-    "توسعه مستمر نرم‌افزار، امنیت داده‌ها و بهبود تجربه کاربری",
-    "غربالگری، آموزش و ارزیابی کیفیت مربیان همکار",
-    "تولید محتوای آموزشی، راهنماهای تمرینی و مقالات ورزشی",
-    "پشتیبانی فنی و مدیریت مالی تراکنش‌ها و اقساط",
+    "توسعه مستمر نرم‌افزار، کنترل کیفیت و حفاظت از حریم خصوصی داده‌ها",
+    "مدیریت چرخه رزرو، کنترل ظرفیت، سفارش‌ها و گزارش‌گیری عملیاتی",
+    "پشتیبانی باشگاه‌ها، آموزش مربیان و رسیدگی به بازخورد کاربران",
+    "توسعه خدمات تکمیلی و گسترش شبکه باشگاه‌های همکار",
   ],
   keyPartnerships: [
-    "فدراسیون بدنسازی و آکادمی‌های ملی ورزش",
-    "تامین‌کنندگان تجهیزات ورزشی و برندهای معتبر مکمل",
-    "درگاه‌های پرداخت الکترونیک و سرویس‌های مالی BNPL",
-    "مجموعه‌های ورزشی و باشگاه‌های زنجیره‌ای همکار",
+    "باشگاه‌ها و مجموعه‌های ورزشی همکار",
+    "مربیان رسمی و متخصصان علوم ورزشی و تغذیه",
+    "تامین‌کنندگان تجهیزات و لوازم ورزشی استاندارد",
+    "ارائه‌دهندگان خدمات زیرساختی، میزبانی و درگاه‌های پرداخت (در فاز تجاری)",
   ],
   costStructure: [
-    "هزینه‌های سرور ابری، نگهداری زیرساخت و CDN",
-    "سهم مربیان از کلاس‌ها و جلسات خصوصی (۷۵٪ تا ۸۵٪)",
-    "بازاریابی، جذب کاربر (CAC) و تبلیغات دیجیتال",
-    "هزینه‌های پشتیبانی، اداری و لجستیک فروشگاه",
+    "هزینه‌های طراحی، توسعه و نگهداری فنی نرم‌افزار",
+    "هزینه‌های میزبانی سرور، دامنه، امنیت و زیرساخت ابری",
+    "هزینه‌های بازاریابی، فروش B2B و جذب باشگاه‌ها و کاربران",
+    "هزینه‌های پشتیبانی مشتریان، عملیات روزانه و لجستیک فروشگاه",
   ],
 };
 
 const defaultBMCEn = {
   customerSegments: [
-    "Beginner to advanced athletes seeking personalized workout & meal plans",
-    "Students & busy professionals needing flexible scheduling and online tracking",
-    "Certified strength & fitness coaches looking to modernize client management",
-    "Fitness clubs adopting B2B booking, membership, and installment software",
+    "Fitness clubs & wellness studios (Primary B2B customers)",
+    "Gym members & athletes (End-user B2C consumers)",
+    "Certified trainers & nutrition coaches (Specialized service providers)",
   ],
   valuePropositions: [
-    "All-in-one dashboard uniting training routines, nutrition, bookings, and body charts",
-    "Zero-interest installment plans lowering upfront membership barriers",
-    "Direct coach tracking and inactivity follow-up without messy chat apps",
-    "Curated sports gear store connected directly to active workout routines",
+    "Unified management of club services, members, coaches, and records in one platform",
+    "Reduced scattered coordination via collision-free online booking and capacity control",
+    "All-in-one athlete hub for workouts, nutrition, body progress, and transparent demo installments",
+    "Structured coaching workspace for authoring plans and tracking member follow-ups",
   ],
   channels: [
-    "Responsive Web Application (PWA-ready desktop & mobile experience)",
-    "Referrals from certified trainers and regional wellness creators",
-    "SEO-driven fitness tools (BMI calculator) and social media campaigns",
-    "Direct B2B onboarding partnerships with local fitness clubs",
+    "Responsive Bilingual Web Application (Persian RTL & English LTR)",
+    "Direct B2B outreach and onboarding with gym owners and managers",
+    "Social media, coach referrals, and educational fitness content",
+    "Dedicated native mobile apps planned for future phases",
   ],
   customerRelationships: [
-    "Frictionless digital self-service with rapid ticket & chat support",
-    "Proactive coach outreach for inactive athletes before churn occurs",
-    "Transparent star ratings and Coach of the Month recognition",
-    "Automated body progress charts and milestone encouragement loops",
+    "Role-based self-service portals for Members, Trainers, and Gym Admins",
+    "Onboarding guidance and technical support for clubs and coaches",
+    "Automated reminders, installment schedules, and coach inactivity follow-ups",
+    "Transparent order history, digital invoices, and verified coach ratings",
   ],
   revenueStreams: [
-    "Monthly, quarterly, and annual SaaS membership subscriptions (MRR)",
-    "10% platform commission on booked group classes & private sessions",
-    "Direct e-commerce margin on sports equipment & accessories",
-    "B2B institutional & corporate wellness licensing tiers",
+    "Recurring B2B SaaS club software subscriptions (Primary revenue stream)",
+    "Optional booking transaction fees where operationally justified (Complementary)",
+    "Premium value-added coaching & analytics tiers (Complementary)",
+    "E-commerce markup on curated sports equipment & accessories (Complementary)",
   ],
   keyResources: [
-    "FitLand software platform, scheduling engine, and installment ledger",
-    "Network of federation-certified and publicly rated coaches",
-    "Structured exercise library and nutrition template database",
-    "Community trust and longitudinal athlete progress data",
+    "FitLand software platform, scheduling collision guard, and installment ledger",
+    "Cloud hosting infrastructure, RBAC access controls, and structured data model",
+    "Software engineering, UX design, and customer support team",
+    "Partner network of fitness clubs, certified trainers, and gear suppliers",
   ],
   keyActivities: [
-    "Continuous software engineering, RBAC security, and UX refinement",
-    "Coach vetting, onboarding, and monthly quality assurance reviews",
-    "Educational fitness content production and university outreach",
-    "Installment ledger management, customer support, and store logistics",
+    "Continuous software development, QA testing, and data privacy enforcement",
+    "Operating class bookings, capacity control, orders, and operational reporting",
+    "Club onboarding, coach support, and service quality monitoring",
+    "Expanding complementary services and B2B club partnerships",
   ],
   keyPartnerships: [
-    "National bodybuilding federations and accredited coaching academies",
-    "Certified sports gear suppliers and authentic supplement distributors",
-    "Payment gateways and BNPL installment verification partners",
-    "Local athletic clubs and university sports associations",
+    "Partner fitness clubs and athletic facilities",
+    "Accredited fitness coaches and sports nutrition specialists",
+    "Verified sports equipment and gear suppliers",
+    "Cloud infrastructure and licensed payment gateway providers (commercial phase)",
   ],
   costStructure: [
-    "Cloud infrastructure, database hosting, monitoring, and CDN",
-    "Coach revenue share from classes and 1-on-1 sessions (75%–85%)",
-    "Digital acquisition, content production, and campus marketing (CAC)",
-    "Support operations, fulfillment logistics, and compliance",
+    "Software engineering, product design, and ongoing maintenance",
+    "Cloud hosting, domain, security, and operational infrastructure",
+    "B2B club sales, digital marketing, and user acquisition",
+    "Customer support, daily operations, and store fulfillment logistics",
   ],
 };
 
@@ -523,19 +576,24 @@ function read(key, fallback) {
 }
 
 function write(key, data) {
-  localStorage.setItem(key, JSON.stringify(data));
-  // Dispatch custom storage event for in-tab reactive updates
-  window.dispatchEvent(new Event("fitland_data_change"));
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+    window.dispatchEvent(new Event("fitland_data_change"));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const dataService = {
-  // Initialization
+  // Initialization (additive only — never overwrites existing user data)
   init() {
     if (!localStorage.getItem(KEYS.USERS)) write(KEYS.USERS, defaultUsers);
     if (!localStorage.getItem(KEYS.TRAINERS)) write(KEYS.TRAINERS, defaultTrainers);
     if (!localStorage.getItem(KEYS.CLASSES)) write(KEYS.CLASSES, defaultClasses);
     if (!localStorage.getItem(KEYS.BOOKINGS)) write(KEYS.BOOKINGS, defaultBookings);
     if (!localStorage.getItem(KEYS.PRODUCTS)) write(KEYS.PRODUCTS, defaultProducts);
+    if (!localStorage.getItem(KEYS.ORDERS)) write(KEYS.ORDERS, defaultOrders);
     if (!localStorage.getItem(KEYS.INVOICES)) write(KEYS.INVOICES, defaultInvoices);
     if (!localStorage.getItem(KEYS.BMC)) write(KEYS.BMC, defaultBMC);
     if (!localStorage.getItem(KEYS.BMC_EN)) write(KEYS.BMC_EN, defaultBMCEn);
@@ -734,11 +792,216 @@ export const dataService = {
 
   updateProductStock(productId, delta) {
     const prods = this.getProducts();
-    const p = prods.find((item) => item.id === productId || String(item.id) === String(productId));
-    if (p) {
-      p.stock = Math.max(0, p.stock + delta);
-      write(KEYS.PRODUCTS, prods);
+    const p = prods.find(
+      (item) => item.id === productId || String(item.id) === String(productId)
+    );
+    if (!p) return { success: false, message: "کالا یافت نشد." };
+    if (p.stock + delta < 0) {
+      return { success: false, message: "موجودی انبار کافی نیست." };
     }
+    p.stock = Math.max(0, p.stock + delta);
+    write(KEYS.PRODUCTS, prods);
+    return { success: true, product: p };
+  },
+
+  // Persisted Store Cart
+  getCart() {
+    return read(KEYS.CART, []);
+  },
+
+  saveCart(items) {
+    write(KEYS.CART, items);
+    return items;
+  },
+
+  addToCart(productId, quantity = 1, lang = "fa") {
+    const product = this.getProductById(productId);
+    if (!product) {
+      return {
+        success: false,
+        message: lang === "en" ? "Product not found." : "کالای موردنظر یافت نشد.",
+      };
+    }
+    if (product.stock <= 0) {
+      return {
+        success: false,
+        message:
+          lang === "en"
+            ? "This item is currently out of stock."
+            : "موجودی این کالا در انبار به اتمام رسیده است.",
+      };
+    }
+
+    const cart = this.getCart();
+    const existing = cart.find((item) => item.id === product.id);
+    const nextQty = (existing ? existing.quantity : 0) + quantity;
+
+    if (nextQty > product.stock) {
+      return {
+        success: false,
+        message:
+          lang === "en"
+            ? `Only ${product.stock} unit(s) available in stock.`
+            : `حداکثر موجودی قابل سفارش برای این کالا ${product.stock} عدد است.`,
+      };
+    }
+
+    const updatedCart = existing
+      ? cart.map((item) =>
+          item.id === product.id ? { ...item, quantity: nextQty } : item
+        )
+      : [
+          ...cart,
+          {
+            id: product.id,
+            name: product.name,
+            nameEn: product.nameEn,
+            price: product.price,
+            image: product.image,
+            quantity,
+          },
+        ];
+
+    write(KEYS.CART, updatedCart);
+    return { success: true, cart: updatedCart };
+  },
+
+  updateCartQuantity(productId, delta, lang = "fa") {
+    const product = this.getProductById(productId);
+    const cart = this.getCart();
+    const existing = cart.find((item) => item.id === productId);
+    if (!existing) return { success: false, cart };
+
+    const nextQty = existing.quantity + delta;
+    if (nextQty <= 0) {
+      const filtered = cart.filter((item) => item.id !== productId);
+      write(KEYS.CART, filtered);
+      return { success: true, cart: filtered };
+    }
+
+    if (product && nextQty > product.stock) {
+      return {
+        success: false,
+        cart,
+        message:
+          lang === "en"
+            ? `Cannot exceed available stock (${product.stock}).`
+            : `تعداد انتخابی نمی‌تواند بیشتر از موجودی انبار (${product.stock} عدد) باشد.`,
+      };
+    }
+
+    const updated = cart.map((item) =>
+      item.id === productId ? { ...item, quantity: nextQty } : item
+    );
+    write(KEYS.CART, updated);
+    return { success: true, cart: updated };
+  },
+
+  removeFromCart(productId) {
+    const updated = this.getCart().filter((item) => item.id !== productId);
+    write(KEYS.CART, updated);
+    return updated;
+  },
+
+  clearCart() {
+    write(KEYS.CART, []);
+    return [];
+  },
+
+  // Coupons & Discount Validation
+  getAvailableCoupons() {
+    return defaultCoupons;
+  },
+
+  validateCoupon(rawCode, subtotal, lang = "fa") {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code) {
+      return {
+        valid: false,
+        message:
+          lang === "en"
+            ? "Please enter a coupon code."
+            : "لطفاً کد تخفیف را وارد کنید.",
+      };
+    }
+    const coupon = defaultCoupons.find((c) => c.code === code);
+    if (!coupon) {
+      return {
+        valid: false,
+        message:
+          lang === "en"
+            ? "Invalid coupon code. Try FITLAND10, WELCOME15, or YAZD20."
+            : "کد تخفیف نامعتبر است. کدهای فعال: FITLAND10، WELCOME15 یا YAZD20.",
+      };
+    }
+    if (subtotal < coupon.minAmount) {
+      return {
+        valid: false,
+        message:
+          lang === "en"
+            ? `Minimum order amount for ${code} is ${coupon.minAmount.toLocaleString()} Toman.`
+            : `حداقل مبلغ خرید برای کد ${code} برابر ${coupon.minAmount.toLocaleString("fa-IR")} تومان است.`,
+      };
+    }
+    const discountAmount = Math.round((subtotal * coupon.percent) / 100);
+    const finalAmount = Math.max(0, subtotal - discountAmount);
+    return {
+      valid: true,
+      coupon,
+      discountAmount,
+      finalAmount,
+      message: lang === "en" ? coupon.labelEn : coupon.labelFa,
+    };
+  },
+
+  // Orders & Lifecycle Management
+  getOrders() {
+    return read(KEYS.ORDERS, defaultOrders);
+  },
+
+  getMemberOrders(memberId) {
+    return this.getOrders().filter((ord) => ord.memberId === memberId);
+  },
+
+  hasActivePlanOrder(memberId, planId) {
+    if (!memberId || !planId) return false;
+    return this.getOrders().some(
+      (ord) =>
+        ord.memberId === memberId &&
+        ord.orderType === "membership" &&
+        ord.planId === planId &&
+        ord.status !== "cancelled"
+    );
+  },
+
+  updateOrderStatus(orderId, nextStatus, lang = "fa") {
+    const allowed = ["pending", "processing", "completed", "cancelled"];
+    if (!allowed.includes(nextStatus)) {
+      return {
+        success: false,
+        message: lang === "en" ? "Invalid order status." : "وضعیت سفارش نامعتبر است.",
+      };
+    }
+    const orders = this.getOrders();
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) {
+      return {
+        success: false,
+        message: lang === "en" ? "Order not found." : "سفارش موردنظر یافت نشد.",
+      };
+    }
+    order.status = nextStatus;
+    order.updatedAt = new Date().toISOString().slice(0, 10);
+    if (!write(KEYS.ORDERS, orders)) {
+      return {
+        success: false,
+        message:
+          lang === "en"
+            ? "Failed to save order status to storage."
+            : "خطا در ذخیره‌سازی وضعیت سفارش.",
+      };
+    }
+    return { success: true, order };
   },
 
   // Invoices, Mock Payments & Installment Engine
@@ -752,7 +1015,7 @@ export const dataService = {
   },
 
   /**
-   * Create an invoice with optional installment plan
+   * Create an invoice with unique ID and mathematically exact installment schedule
    */
   createInvoice({
     memberId,
@@ -763,28 +1026,39 @@ export const dataService = {
     type = "full", // "full" | "installment"
     installmentsCount = 1,
     downPaymentPercent = 30,
+    couponCode = null,
+    discountAmount = 0,
+    orderId = null,
   }) {
     const invoices = this.getInvoices();
-    const invoiceId = `INV-${Date.now().toString().slice(-6)}`;
+    let invoiceId = `INV-${Date.now().toString().slice(-6)}-${Math.floor(
+      10 + Math.random() * 89
+    )}`;
+    while (invoices.some((i) => i.id === invoiceId)) {
+      invoiceId = `INV-${Date.now().toString().slice(-6)}-${Math.floor(
+        10 + Math.random() * 89
+      )}`;
+    }
     const today = new Date();
 
     let downPayment = totalAmount;
-    let installments = [];
-    let paidTotal = 0;
-    let remainingDebt = totalAmount;
+    const installments = [];
 
     if (type === "installment" && installmentsCount > 1) {
       downPayment = Math.round((totalAmount * downPaymentPercent) / 100);
-      const remainingAmount = totalAmount - downPayment;
-      const perInstallment = Math.round(remainingAmount / installmentsCount);
+      const remainingAmount = Math.max(0, totalAmount - downPayment);
+      const baseInstallment = Math.floor(remainingAmount / installmentsCount);
+      const remainder = remainingAmount - baseInstallment * installmentsCount;
 
       for (let i = 1; i <= installmentsCount; i++) {
         const dueDate = new Date(today);
         dueDate.setMonth(today.getMonth() + i);
+        const amount =
+          i === installmentsCount ? baseInstallment + remainder : baseInstallment;
         installments.push({
           id: `inst-${invoiceId}-${i}`,
           number: i,
-          amount: perInstallment,
+          amount,
           dueDate: dueDate.toISOString().slice(0, 10),
           status: "pending",
           paidAt: null,
@@ -795,16 +1069,22 @@ export const dataService = {
 
     const newInvoice = {
       id: invoiceId,
+      orderId,
       memberId,
       memberName,
       title,
       titleEn,
       totalAmount,
+      couponCode,
+      discountAmount,
       type,
       downPayment,
       downPaymentPaid: false,
       installmentsCount: type === "installment" ? installmentsCount : 0,
-      installmentAmount: type === "installment" && installments.length > 0 ? installments[0].amount : 0,
+      installmentAmount:
+        type === "installment" && installments.length > 0
+          ? installments[0].amount
+          : 0,
       status: "pending",
       paidTotal: 0,
       remainingDebt: totalAmount,
@@ -815,6 +1095,210 @@ export const dataService = {
     invoices.unshift(newInvoice);
     write(KEYS.INVOICES, invoices);
     return newInvoice;
+  },
+
+  /**
+   * Unified transactional checkout for Membership Plans and Store Cart Orders
+   */
+  processOrderCheckout({
+    memberId = "member-1",
+    memberName = "علی رضایی",
+    orderType = "membership", // "membership" | "product"
+    planId = null,
+    items = [],
+    title,
+    titleEn,
+    subtotal,
+    couponCode = "",
+    paymentMode = "full",
+    installmentsCount = 3,
+    downPaymentPercent = 30,
+    forceSuccess = true,
+    allowDuplicatePlan = false,
+    lang = "fa",
+  }) {
+    const safeSubtotal = Number(subtotal || 0);
+    if (!Number.isFinite(safeSubtotal) || safeSubtotal <= 0) {
+      return {
+        success: false,
+        code: "INVALID_AMOUNT",
+        message:
+          lang === "en"
+            ? "Invalid order amount. Please review your selection."
+            : "مبلغ سفارش نامعتبر است. لطفاً انتخاب خود را بررسی کنید.",
+      };
+    }
+
+    if (
+      orderType === "membership" &&
+      planId &&
+      !allowDuplicatePlan &&
+      this.hasActivePlanOrder(memberId, planId)
+    ) {
+      return {
+        success: false,
+        code: "DUPLICATE_PLAN",
+        message:
+          lang === "en"
+            ? "You already have an active order for this membership plan. Select another tier or review My Orders."
+            : "شما در حال حاضر سفارش فعالی برای این اشتراک دارید. می‌توانید وضعیت آن را در «سفارش‌های من» ببینید یا پلن دیگری انتخاب کنید.",
+      };
+    }
+
+    // Stock verification for store purchases
+    if (orderType === "product" && items.length > 0) {
+      for (const item of items) {
+        const prod = this.getProductById(item.id);
+        if (!prod) {
+          return {
+            success: false,
+            code: "NOT_FOUND",
+            message:
+              lang === "en"
+                ? `Product "${item.nameEn || item.name}" was not found.`
+                : `محصول «${item.name}» در انبار یافت نشد.`,
+          };
+        }
+        if (prod.stock < item.quantity) {
+          return {
+            success: false,
+            code: "INSUFFICIENT_STOCK",
+            message:
+              lang === "en"
+                ? `Insufficient stock for "${prod.nameEn || prod.name}". Available: ${prod.stock}.`
+                : `موجودی کالای «${prod.name}» کافی نیست (موجودی فعلی: ${prod.stock} عدد).`,
+          };
+        }
+      }
+    }
+
+    // Coupon validation & discount
+    let discountAmount = 0;
+    let appliedCoupon = null;
+    if (couponCode && couponCode.trim()) {
+      const couponCheck = this.validateCoupon(couponCode, safeSubtotal, lang);
+      if (!couponCheck.valid) {
+        return {
+          success: false,
+          code: "INVALID_COUPON",
+          message: couponCheck.message,
+        };
+      }
+      discountAmount = couponCheck.discountAmount;
+      appliedCoupon = couponCheck.coupon.code;
+    }
+
+    const finalAmount = Math.max(0, safeSubtotal - discountAmount);
+
+    // Simulated payment decline (no stock or order mutation)
+    if (!forceSuccess) {
+      return {
+        success: false,
+        code: "PAYMENT_FAILED",
+        message:
+          lang === "en"
+            ? "Simulated demo gateway declined the transaction (test failure mode). No order or stock change was recorded."
+            : "تراکنش آزمایشی توسط شبیه‌ساز درگاه رد شد (حالت تست خطا). هیچ سفارش یا کسری موجودی ثبت نشد.",
+      };
+    }
+
+    const orders = this.getOrders();
+    let orderId = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(
+      10 + Math.random() * 89
+    )}`;
+    while (orders.some((o) => o.id === orderId)) {
+      orderId = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(
+        10 + Math.random() * 89
+      )}`;
+    }
+
+    const invoice = this.createInvoice({
+      memberId,
+      memberName,
+      title,
+      titleEn: titleEn || title,
+      totalAmount: finalAmount,
+      type: paymentMode,
+      installmentsCount: paymentMode === "installment" ? installmentsCount : 0,
+      downPaymentPercent,
+      couponCode: appliedCoupon,
+      discountAmount,
+      orderId,
+    });
+
+    const payRes = this.payInvoiceDownPayment(invoice.id);
+    if (!payRes.success) {
+      return {
+        success: false,
+        code: "STORAGE_ERROR",
+        message:
+          lang === "en"
+            ? "Failed to settle demo payment."
+            : "خطا در ثبت پرداخت آزمایشی.",
+      };
+    }
+
+    // Deduct store stock atomically after payment succeeds
+    if (orderType === "product" && items.length > 0) {
+      for (const item of items) {
+        this.updateProductStock(item.id, -item.quantity);
+      }
+    }
+
+    const newOrder = {
+      id: orderId,
+      memberId,
+      memberName,
+      orderType,
+      planId,
+      title,
+      titleEn: titleEn || title,
+      items:
+        items.length > 0
+          ? items.map((it) => ({
+              id: it.id,
+              name: it.name,
+              nameEn: it.nameEn || it.name,
+              quantity: it.quantity || 1,
+              unitPrice: it.price || it.unitPrice || finalAmount,
+            }))
+          : [
+              {
+                id: planId || orderId,
+                name: title,
+                nameEn: titleEn || title,
+                quantity: 1,
+                unitPrice: safeSubtotal,
+              },
+            ],
+      subtotal: safeSubtotal,
+      couponCode: appliedCoupon,
+      discountAmount,
+      finalAmount,
+      paymentMode,
+      invoiceId: invoice.id,
+      receiptId: payRes.invoice.receiptId,
+      status: paymentMode === "full" ? "completed" : "processing",
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+
+    orders.unshift(newOrder);
+    if (!write(KEYS.ORDERS, orders)) {
+      return {
+        success: false,
+        code: "STORAGE_ERROR",
+        message:
+          lang === "en"
+            ? "Storage error while saving order."
+            : "خطای ذخیره‌سازی در ثبت سفارش.",
+      };
+    }
+
+    return {
+      success: true,
+      order: newOrder,
+      invoice: payRes.invoice,
+    };
   },
 
   /**
@@ -846,6 +1330,9 @@ export const dataService = {
 
     const inst = inv.installments?.find((it) => it.id === installmentId);
     if (!inst) return { success: false, message: "قسط یافت نشد." };
+    if (inst.status === "paid") {
+      return { success: false, message: "این قسط قبلاً پرداخت شده است." };
+    }
 
     inst.status = "paid";
     inst.paidAt = new Date().toISOString().slice(0, 10);
@@ -855,6 +1342,14 @@ export const dataService = {
     inv.remainingDebt = Math.max(0, inv.totalAmount - inv.paidTotal);
     if (inv.remainingDebt === 0) {
       inv.status = "completed";
+      if (inv.orderId) {
+        const orders = this.getOrders();
+        const linked = orders.find((o) => o.id === inv.orderId);
+        if (linked && linked.status === "processing") {
+          linked.status = "completed";
+          write(KEYS.ORDERS, orders);
+        }
+      }
     }
 
     write(KEYS.INVOICES, invoices);
@@ -891,6 +1386,8 @@ export const dataService = {
     write(KEYS.CLASSES, defaultClasses);
     write(KEYS.BOOKINGS, defaultBookings);
     write(KEYS.PRODUCTS, defaultProducts);
+    write(KEYS.ORDERS, defaultOrders);
+    write(KEYS.CART, []);
     write(KEYS.INVOICES, defaultInvoices);
     write(KEYS.BMC, defaultBMC);
     write(KEYS.BMC_EN, defaultBMCEn);

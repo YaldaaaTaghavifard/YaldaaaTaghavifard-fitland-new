@@ -11,6 +11,8 @@ import {
   ClipboardList,
   Plus,
   CheckCircle2,
+  ClipboardCheck,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
@@ -40,6 +42,8 @@ export default function TrainerMemberDetails() {
 
   useEffect(() => {
     refresh();
+    window.addEventListener("fitland_data_change", refresh);
+    return () => window.removeEventListener("fitland_data_change", refresh);
   }, [refresh]);
 
   function addNote(event) {
@@ -93,6 +97,7 @@ export default function TrainerMemberDetails() {
   const activeBookings = member.bookings.filter(
     (item) => item.status === "confirmed"
   );
+  const perfLogs = member.exercisePerformances || [];
 
   return (
     <section className="trainer-page">
@@ -118,8 +123,8 @@ export default function TrainerMemberDetails() {
       <div className="trainer-summary-grid">
         <div className="trainer-summary-card">
           <Dumbbell />
-          <span>{isRtl ? "حرکات تکمیل‌شده" : "Completed Exercises"}</span>
-          <strong>{formatNumber(member.completedExercises.length)}</strong>
+          <span>{isRtl ? "گزارش‌های عملکرد حرکت" : "Logged Exercise Sets"}</span>
+          <strong>{formatNumber(perfLogs.length)}</strong>
         </div>
 
         <div className="trainer-summary-card">
@@ -174,7 +179,7 @@ export default function TrainerMemberDetails() {
             className="trainer-action-link"
             to={`/trainer/members/${member.id}/training`}
           >
-            {isRtl ? "ویرایش برنامه تمرینی" : "Edit Training Plan"}
+            {isRtl ? "ویرایش و افزودن حرکت از کتابخانه" : "Edit Plan via Exercise Library"}
           </Link>
         </article>
 
@@ -212,6 +217,78 @@ export default function TrainerMemberDetails() {
           </Link>
         </article>
       </div>
+
+      {/* Athlete Recorded Exercise Performances */}
+      <article className="trainer-panel-card">
+        <div className="trainer-panel-heading">
+          <ClipboardCheck />
+          <h2>
+            {isRtl
+              ? "گزارش عملکرد ثبت‌شده ورزشکار"
+              : "Athlete Recorded Workout Performances"}
+          </h2>
+        </div>
+
+        {perfLogs.length === 0 ? (
+          <p>
+            {isRtl
+              ? "هنوز هیچ گزارش عملکردی توسط این ورزشکار ثبت نشده است."
+              : "No exercise performances have been logged by this athlete yet."}
+          </p>
+        ) : (
+          <div className="trainer-simple-list">
+            {perfLogs.map((log) => (
+              <div className="trainer-simple-row exlib-trainer-perf-row" key={log.id}>
+                <div>
+                  <strong>
+                    {isRtl
+                      ? log.exerciseNameFa || log.exerciseNameEn
+                      : log.exerciseNameEn || log.exerciseNameFa}
+                  </strong>
+                  <span>
+                    {log.completedAt} ·{" "}
+                    {isRtl
+                      ? `${formatNumber(log.actualSets)} ست × ${log.actualReps} تکرار`
+                      : `${formatNumber(log.actualSets)} sets × ${log.actualReps} reps`}
+                    {log.actualWeight > 0 &&
+                      (isRtl
+                        ? ` · وزنه: ${formatNumber(log.actualWeight)} kg`
+                        : ` · Weight: ${formatNumber(log.actualWeight)} kg`)}
+                    {log.duration ? ` · ${log.duration}` : ""}
+                  </span>
+                  {log.note && (
+                    <small className="exlib-trainer-perf-note">
+                      {isRtl ? "یادداشت ورزشکار: " : "Note: "}
+                      {log.note}
+                    </small>
+                  )}
+                </div>
+
+                <span
+                  className={`exlib-perf-pill ${
+                    log.status === "completed" ? "is-done" : "is-skipped"
+                  }`}
+                >
+                  {log.status === "completed" ? (
+                    <CheckCircle2 size={14} />
+                  ) : (
+                    <XCircle size={14} />
+                  )}
+                  <span>
+                    {log.status === "completed"
+                      ? isRtl
+                        ? "انجام شد"
+                        : "Completed"
+                      : isRtl
+                      ? "انجام نشد"
+                      : "Not Completed"}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </article>
 
       <article className="trainer-panel-card">
         <div className="trainer-panel-heading">

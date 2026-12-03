@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   X,
   CreditCard,
@@ -8,8 +8,10 @@ import {
   CheckCircle2,
   Printer,
   Sparkles,
+  Tag,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
 import { dataService } from "../../services/dataService";
 
 export default function MockPaymentModal({
@@ -20,28 +22,56 @@ export default function MockPaymentModal({
     titleEn: "Quarterly Gold Membership",
     price: 3200000,
     type: "membership",
+    planId: null,
+    items: [],
   },
   onSuccess,
 }) {
-  const { t, formatNumber, formatCurrency, isRtl } = useLanguage();
+  const { t, language, formatNumber, formatCurrency, isRtl } = useLanguage();
+  const { user } = useAuth();
 
-  const [paymentMode, setPaymentMode] = useState("installment");
+  const [paymentMode, setPaymentMode] = useState(
+    item?.type === "product" ? "full" : "installment"
+  );
   const [installmentsCount, setInstallmentsCount] = useState(3);
   const [downPaymentPercent, setDownPaymentPercent] = useState(30);
 
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState("");
+
   const [cardNumber, setCardNumber] = useState("6037 9919 4488 2201");
-  const [cardHolder, setCardHolder] = useState("Ali Rezaei (Demo User)");
+  const [cardHolder, setCardHolder] = useState(
+    user?.name || (isRtl ? "علی رضایی (کاربر آزمایشی)" : "Ali Rezaei (Demo User)")
+  );
   const [expiry, setExpiry] = useState("08/28");
   const [cvv2, setCvv2] = useState("582");
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentResult, setPaymentResult] = useState(null);
 
-  const totalAmount = item.price || 3200000;
+  useEffect(() => {
+    if (isOpen) {
+      setPaymentMode(item?.type === "product" ? "full" : "installment");
+      setCouponInput("");
+      setAppliedCoupon(null);
+      setCouponError("");
+      setPaymentResult(null);
+      setIsProcessing(false);
+      setCardHolder(
+        user?.name || (isRtl ? "علی رضایی (کاربر آزمایشی)" : "Ali Rezaei (Demo User)")
+      );
+    }
+  }, [isOpen, item?.title, item?.price, item?.type, user?.name, isRtl]);
+
+  const subtotalAmount = Number(item?.price || 0);
+  const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+  const finalAmount = Math.max(0, subtotalAmount - discountAmount);
 
   const installmentCalc = useMemo(() => {
-    const downPayment = Math.round((totalAmount * downPaymentPercent) / 100);
-    const remaining = totalAmount - downPayment;
-    const perInstallment = Math.round(remaining / installmentsCount);
+    const downPayment = Math.round((finalAmount * downPaymentPercent) / 100);
+    const remaining = Math.max(0, finalAmount - downPayment);
+    const baseInst = Math.floor(remaining / installmentsCount);
+    const remainder = remaining - baseInst * installmentsCount;
 
     const schedule = [];
     const now = new Date();
@@ -50,7 +80,7 @@ export default function MockPaymentModal({
       due.setMonth(now.getMonth() + i);
       schedule.push({
         num: i,
-        amount: perInstallment,
+        amount: i === installmentsCount ? baseInst + remainder : baseInst,
         date: due.toISOString().slice(0, 10),
       });
     }
@@ -58,66 +88,128 @@ export default function MockPaymentModal({
     return {
       downPayment,
       remaining,
-      perInstallment,
+      perInstallment: schedule[0]?.amount || 0,
       schedule,
     };
-  }, [totalAmount, downPaymentPercent, installmentsCount]);
+  }, [finalAmount, downPaymentPercent, installmentsCount]);
 
   if (!isOpen) return null;
 
+  const handleApplyCoupon = () => {
+    const res = dataService.validateCoupon(couponInput, subtotalAmount, language);
+    if (!res.valid) {
+      setAppliedCoupon(null);
+      setCouponError(res.message);
+      return;
+    }
+    setCouponError("");
+    setAppliedCoupon(res);
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError("");
+  };
+
+  const validateCardFields = () => {
+    const digitsOnly = cardNumber.replace(/\D/g, "");
+    if (digitsOnly.length < 16) {
+      return isRtl
+        ? "شماره کارت دمو باید ۱۶ رقم باشد (می‌توانید از دکمه پر کردن خودکار استفاده کنید)."
+        : "Demo card number must be 16 digits (or use Autofill Demo Card).";
+    }
+    if (!cardHolder.trim()) {
+      return isRtl
+        ? "نام دارنده کارت آزمایشی الزامی است."
+        : "Demo card holder name is required.";
+    }
+    if (!/^\d{2}\/\d{2}$/.test(expiry.trim())) {
+      return isRtl
+        ? "فرمت تاریخ انقضا باید MM/YY باشد (مثلاً 08/28)."
+        : "Expiry date must follow MM/YY format (e.g., 08/28).";
+    }
+    if (!/^\d{3,4}$/.test(cvv2.trim())) {
+      return isRtl
+        ? "کد CVV2 دمو باید ۳ یا ۴ رقم باشد."
+        : "Demo CVV2 must be 3 or 4 digits.";
+    }
+    return null;
+  };
+
   const handleSimulatePayment = (forceSuccess = true) => {
+    if (forceSuccess) {
+      const cardErr = validateCardFields();
+      if (cardErr) {
+        setPaymentResult({ success: false, error: cardErr });
+        return;
+      }
+    }
+
     setIsProcessing(true);
     setPaymentResult(null);
 
     setTimeout(() => {
       setIsProcessing(false);
-      if (forceSuccess) {
-        const invoice = dataService.createInvoice({
-          memberId: "member-1",
-          memberName: isRtl ? "علی رضایی" : "Ali Rezaei",
-          title: item.title,
-          titleEn: item.titleEn || item.title,
-          totalAmount,
-          type: paymentMode,
-          installmentsCount: paymentMode === "installment" ? installmentsCount : 0,
-          downPaymentPercent,
-        });
 
-        const payRes = dataService.payInvoiceDownPayment(invoice.id);
+      const memberId = user?.id || "member-1";
+      const memberName = user?.name || (isRtl ? "علی رضایی" : "Ali Rezaei");
 
-        setPaymentResult({
-          success: true,
-          receipt: {
-            id: invoice.id,
-            receiptId:
-              payRes.invoice.receiptId ||
-              `REC-${Math.floor(100000 + Math.random() * 900000)}`,
-            amountPaid:
-              paymentMode === "installment"
-                ? installmentCalc.downPayment
-                : totalAmount,
-            remainingDebt:
-              paymentMode === "installment" ? installmentCalc.remaining : 0,
-            date: new Date().toISOString().slice(0, 10),
-            installments: invoice.installments,
-          },
-        });
+      const res = dataService.processOrderCheckout({
+        memberId,
+        memberName,
+        orderType: item?.type === "product" ? "product" : "membership",
+        planId: item?.planId || null,
+        items: item?.items || [],
+        title: item.title,
+        titleEn: item.titleEn || item.title,
+        subtotal: subtotalAmount,
+        couponCode: appliedCoupon?.coupon?.code || "",
+        paymentMode,
+        installmentsCount: paymentMode === "installment" ? installmentsCount : 0,
+        downPaymentPercent,
+        forceSuccess,
+        allowDuplicatePlan: Boolean(item?.allowDuplicatePlan),
+        lang: language,
+      });
 
-        if (onSuccess) onSuccess(invoice);
-      } else {
+      if (!res.success) {
         setPaymentResult({
           success: false,
-          error: isRtl
-            ? "تراکنش آزمایشی توسط شبیه‌ساز بانک رد شد (کارت فاقد موجودی فرضی یا خطای اتصال)."
-            : "Simulated bank gateway declined the test transaction (insufficient demo funds).",
+          error: res.message,
         });
+        return;
       }
-    }, 1000);
+
+      setPaymentResult({
+        success: true,
+        receipt: {
+          orderId: res.order.id,
+          id: res.invoice.id,
+          receiptId: res.invoice.receiptId,
+          subtotal: res.order.subtotal,
+          discountAmount: res.order.discountAmount,
+          couponCode: res.order.couponCode,
+          finalAmount: res.order.finalAmount,
+          amountPaid:
+            paymentMode === "installment"
+              ? res.invoice.downPayment
+              : res.invoice.totalAmount,
+          remainingDebt: res.invoice.remainingDebt,
+          date: res.order.createdAt,
+          installments: res.invoice.installments,
+        },
+      });
+
+      if (onSuccess) onSuccess(res.invoice, res.order);
+    }, 650);
   };
 
   const fillDemoCard = () => {
     setCardNumber("6037 9919 4488 2201");
-    setCardHolder(isRtl ? "علی رضایی (کاربر آزمایشی)" : "Ali Rezaei (Demo User)");
+    setCardHolder(
+      user?.name || (isRtl ? "علی رضایی (کاربر آزمایشی)" : "Ali Rezaei (Demo User)")
+    );
     setExpiry("08/28");
     setCvv2("582");
   };
@@ -148,11 +240,15 @@ export default function MockPaymentModal({
             <h4>{t("paySuccess")}</h4>
             <p className="receipt-sub">
               {isRtl
-                ? "رسید آزمایشی ثبت شد و رکورد آن در بخش «پرداخت‌ها و اقساط» پنل شما قابل مشاهده است."
-                : "Your demo receipt has been saved and is now visible in your Payments & Installments ledger."}
+                ? "سفارش و رسید آزمایشی با موفقیت ثبت شدند و در بخش «سفارش‌های من» و «پرداخت‌ها و اقساط» قابل پیگیری هستند."
+                : "Your demo order and receipt have been saved and are now visible under My Orders and Payments & Installments."}
             </p>
 
             <div className="receipt-card">
+              <div className="receipt-row">
+                <span>{isRtl ? "شماره سفارش:" : "Order ID:"}</span>
+                <strong>{paymentResult.receipt.orderId}</strong>
+              </div>
               <div className="receipt-row">
                 <span>{t("invoiceNumber")}:</span>
                 <strong>{paymentResult.receipt.id}</strong>
@@ -162,6 +258,22 @@ export default function MockPaymentModal({
                 <strong className="text-primary">
                   {paymentResult.receipt.receiptId}
                 </strong>
+              </div>
+              {paymentResult.receipt.discountAmount > 0 && (
+                <div className="receipt-row">
+                  <span>
+                    {isRtl
+                      ? `تخفیف (${paymentResult.receipt.couponCode}):`
+                      : `Discount (${paymentResult.receipt.couponCode}):`}
+                  </span>
+                  <strong style={{ color: "#10b981" }}>
+                    - {formatCurrency(paymentResult.receipt.discountAmount)}
+                  </strong>
+                </div>
+              )}
+              <div className="receipt-row">
+                <span>{isRtl ? "مبلغ نهایی سفارش:" : "Final Order Total:"}</span>
+                <strong>{formatCurrency(paymentResult.receipt.finalAmount)}</strong>
               </div>
               <div className="receipt-row">
                 <span>{isRtl ? "مبلغ پرداخت‌شده هم‌اکنون:" : "Amount Paid Now:"}</span>
@@ -234,8 +346,72 @@ export default function MockPaymentModal({
               </div>
               <div className="item-total">
                 <span className="item-label">{t("totalAmount")}:</span>
-                <strong className="total-digits">{formatCurrency(totalAmount)}</strong>
+                {discountAmount > 0 && (
+                  <small
+                    style={{
+                      textDecoration: "line-through",
+                      color: "var(--text-secondary)",
+                      display: "block",
+                    }}
+                  >
+                    {formatCurrency(subtotalAmount)}
+                  </small>
+                )}
+                <strong className="total-digits">{formatCurrency(finalAmount)}</strong>
               </div>
+            </div>
+
+            {/* Coupon Code Section */}
+            <div className="p2-coupon-box">
+              <div className="p2-coupon-header">
+                <Tag size={15} />
+                <span>
+                  {isRtl
+                    ? "کد تخفیف (کدهای آزمایشی فعال: FITLAND10 ، WELCOME15 ، YAZD20)"
+                    : "Coupon Code (Demo codes: FITLAND10, WELCOME15, YAZD20)"}
+                </span>
+              </div>
+              <div className="p2-coupon-row">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  placeholder={isRtl ? "مثلاً FITLAND10" : "e.g., FITLAND10"}
+                  dir="ltr"
+                  disabled={Boolean(appliedCoupon)}
+                />
+                {appliedCoupon ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={handleRemoveCoupon}
+                  >
+                    {isRtl ? "حذف کد" : "Remove"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={handleApplyCoupon}
+                  >
+                    {isRtl ? "اعمال تخفیف" : "Apply"}
+                  </button>
+                )}
+              </div>
+              {couponError && (
+                <div className="p2-coupon-msg error">{couponError}</div>
+              )}
+              {appliedCoupon && (
+                <div className="p2-coupon-msg success">
+                  <CheckCircle2 size={14} />
+                  <span>
+                    {appliedCoupon.message} —{" "}
+                    {isRtl
+                      ? `مبلغ تخفیف: ${formatCurrency(appliedCoupon.discountAmount)}`
+                      : `Saved: ${formatCurrency(appliedCoupon.discountAmount)}`}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="payment-mode-selector">
@@ -248,8 +424,8 @@ export default function MockPaymentModal({
                   <strong>{t("paymentMethodFull")}</strong>
                   <small>
                     {isRtl
-                      ? `تسویه کامل ${formatCurrency(totalAmount)}`
-                      : `One-time payment of ${formatCurrency(totalAmount)}`}
+                      ? `تسویه کامل ${formatCurrency(finalAmount)}`
+                      : `One-time payment of ${formatCurrency(finalAmount)}`}
                   </small>
                 </div>
               </button>
@@ -455,8 +631,8 @@ export default function MockPaymentModal({
                             ? `پرداخت پیش‌پرداخت (${formatCurrency(installmentCalc.downPayment)})`
                             : `Pay Down Payment (${formatCurrency(installmentCalc.downPayment)})`
                           : isRtl
-                          ? `پرداخت کل (${formatCurrency(totalAmount)})`
-                          : `Pay Full Amount (${formatCurrency(totalAmount)})`}
+                          ? `پرداخت کل (${formatCurrency(finalAmount)})`
+                          : `Pay Full Amount (${formatCurrency(finalAmount)})`}
                       </span>
                     </>
                   )}

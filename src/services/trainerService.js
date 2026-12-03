@@ -1,6 +1,9 @@
 
+import { exerciseService } from "./exerciseService.js";
+
 const TRAINER_KEY = "fitland_trainer_workspace";
 const MEMBER_KEY = "fitland_member_workspace";
+const FITNESS_KEY = "fitland_fitness_data";
 const USERS_KEY = "fitland_users";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -84,25 +87,49 @@ function toLatinDigits(value) {
 }
 
 function localizePlan(plan, lang, type) {
-  if (!plan || lang !== "en") return plan;
+  if (!plan) return null;
 
   if (type === "training") {
+    const mappedDays = (plan.days || []).map((day) => ({
+      ...day,
+      name: lang === "en" ? day.nameEn || translateText(day.name, lang) : day.name,
+      focus: lang === "en" ? day.focusEn || translateText(day.focus, lang) : day.focus,
+      exercises: (day.exercises || []).map((ex, idx) => {
+        const lib =
+          (ex.exerciseId && exerciseService.getExerciseById(ex.exerciseId)) ||
+          exerciseService.findByName(ex.nameEn || ex.name);
+        return {
+          ...ex,
+          exerciseId: ex.exerciseId || lib?.id || null,
+          order: ex.order ?? idx + 1,
+          name:
+            lang === "en"
+              ? ex.nameEn || lib?.nameEn || translateText(ex.name, lang)
+              : ex.name || lib?.nameFa,
+          nameEn: ex.nameEn || lib?.nameEn || translateText(ex.name, "en"),
+          reps: lang === "en" ? ex.repsEn || translateText(ex.reps, lang) : ex.reps,
+          restSeconds: Number(ex.restSeconds ?? ex.rest ?? 60),
+          suggestedWeight: ex.suggestedWeight ?? "",
+          duration: ex.duration ?? "",
+          weeklyFrequency: Number(ex.weeklyFrequency ?? 1),
+          coachNote: ex.coachNote ?? ex.description ?? "",
+        };
+      }),
+    }));
+
+    if (lang !== "en") {
+      return { ...plan, days: mappedDays };
+    }
+
     return {
       ...plan,
       title: plan.titleEn || translateText(plan.title, lang),
       trainer: plan.trainerEn || translateText(plan.trainer, lang),
-      days: (plan.days || []).map((day) => ({
-        ...day,
-        name: day.nameEn || translateText(day.name, lang),
-        focus: day.focusEn || translateText(day.focus, lang),
-        exercises: (day.exercises || []).map((ex) => ({
-          ...ex,
-          name: ex.nameEn || translateText(ex.name, lang),
-          reps: ex.repsEn || translateText(ex.reps, lang),
-        })),
-      })),
+      days: mappedDays,
     };
   }
+
+  if (lang !== "en") return plan;
 
   return {
     ...plan,
@@ -244,12 +271,15 @@ function getAssignedMembers(trainerId, lang = "fa") {
           : booking
       );
 
+      const performances = exerciseService.getMemberPerformances(id);
+
       return {
         ...user,
         name: lang === "en" ? user.nameEn || translateText(user.name, lang) : user.name,
         profile: data.profile || {},
         membership: data.membership || {},
         completedExercises: data.completedExercises || [],
+        exercisePerformances: performances,
         bookings,
         invoices: data.invoices || [],
         trainingPlan: localizePlan(data.trainingPlan || null, lang, "training"),
@@ -419,18 +449,81 @@ export const trainerService = {
   removeAvailability,
   getMonthlyReport,
 
-  updateTrainingPlan(memberId, plan) {
-    return updateMemberData(memberId, (current) => ({
+  updateTrainingPlan(memberId, plan, actorRole = "trainer") {
+    if (!["trainer", "admin"].includes(actorRole)) {
+      return { success: false, message: "دسترسی غیرمجاز برای ثبت برنامه تمرینی." };
+    }
+
+    const updatedAt = new Date().toISOString();
+    const enrichedPlan = {
+      ...plan,
+      updatedAt,
+      days: (plan.days || []).map((day) => ({
+        ...day,
+        title: day.title || day.name,
+        titleEn: day.titleEn || day.nameEn,
+        exercises: (day.exercises || []).map((ex, idx) => ({
+          ...ex,
+          order: idx + 1,
+          rest: Number(ex.restSeconds ?? ex.rest ?? 60),
+          restSeconds: Number(ex.restSeconds ?? ex.rest ?? 60),
+        })),
+      })),
+    };
+
+    const res = updateMemberData(memberId, (current) => ({
       ...current,
-      trainingPlan: plan,
+      trainingPlan: enrichedPlan,
     }));
+
+    // Keep fitland_fitness_data synchronized cleanly without overwriting other member fields
+    const fitnessAll = readStorage(FITNESS_KEY, {});
+    const memberFitness = fitnessAll[memberId] || {
+      trainingPlan: null,
+      nutritionPlan: null,
+      measurements: [],
+    };
+    fitnessAll[memberId] = {
+      ...memberFitness,
+      trainingPlan: {
+        ...enrichedPlan,
+        trainerName: enrichedPlan.trainerName || enrichedPlan.trainer || "مربی فیت‌لند",
+        trainerNameEn: enrichedPlan.trainerNameEn || enrichedPlan.trainerEn || "FitLand Coach",
+      },
+    };
+    writeStorage(FITNESS_KEY, fitnessAll);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("fitland_data_change", { detail: { memberId } }));
+    }
+
+    return { success: true, ...res, trainingPlan: enrichedPlan };
   },
 
-  updateNutritionPlan(memberId, plan) {
-    return updateMemberData(memberId, (current) => ({
+  updateNutritionPlan(memberId, plan, actorRole = "trainer") {
+    if (!["trainer", "admin"].includes(actorRole)) {
+      return { success: false, message: "دسترسی غیرمجاز برای ثبت برنامه تغذیه." };
+    }
+    const res = updateMemberData(memberId, (current) => ({
       ...current,
       nutritionPlan: plan,
     }));
+    const fitnessAll = readStorage(FITNESS_KEY, {});
+    const memberFitness = fitnessAll[memberId] || {
+      trainingPlan: null,
+      nutritionPlan: null,
+      measurements: [],
+    };
+    fitnessAll[memberId] = {
+      ...memberFitness,
+      nutritionPlan: {
+        ...plan,
+        trainerName: plan.trainerName || plan.trainer || "مربی فیت‌لند",
+        trainerNameEn: plan.trainerNameEn || plan.trainerEn || "FitLand Coach",
+      },
+    };
+    writeStorage(FITNESS_KEY, fitnessAll);
+    return { success: true, ...res };
   },
 
   assignMember(trainerId, memberId, lang = "fa") {

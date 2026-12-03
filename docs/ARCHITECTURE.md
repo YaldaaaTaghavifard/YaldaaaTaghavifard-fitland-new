@@ -1,119 +1,46 @@
-# سند معماری سیستم (System Architecture)
-## سامانه تندرستی و باشگاهی هوشمند فیت‌لند (FitLand)
-**دانشگاه یزد — دانشکده مهندسی کامپیوتر**  
-**پروژه کارشناسی مهندسی نرم‌افزار**  
-**طراح و توسعه‌دهنده:** یلدا تقوی‌فرد  
+# معماری نرم‌افزار FitLand (فاز ۱ و فاز ۲)
+
+## ۱. پشته فناوری (حفظ‌شده بدون تغییر مخرب)
+- **Frontend:** React 19 + React Router v7 + Vite 8
+- **نمودارها و آیکون‌ها:** Recharts (برای نمودارهای پیشرفت بدنی و ماشین‌حساب منافع اقتصادی) + Lucide React
+- **استایل‌دهی:** CSS ماژولار متمرکز در `src/App.css` با متغیرهای تم روشن/تاریک و پشتیبانی کامل RTL/LTR (بدون Bootstrap)
+- **ذخیره‌سازی MVP:** لایه متمرکز LocalStorage با رویداد همگام‌سازی `fitland_data_change`
 
 ---
 
-## ۱. نمای کلی معماری (Architectural Overview)
-
-فیت‌لند از الگوی معماری کلاینت‌محور مدرن تک‌صفحه‌ای (Single Page Application - SPA) بر پایه **React 19** و ابزار ساخت فوق سریع **Vite** بهره می‌برد. معماری نرم‌افزار به صورت لایه‌ای (Layered Architecture) تفکیک شده است تا قابلیت نگهداری، آزمون‌پذیری و توسعه آسان تضمین گردد:
-
-```
-+-------------------------------------------------------------------+
-|                        Presentation Layer                         |
-|  - Public Pages (Home, About, Plans, Trainers, Classes, Store)    |
-|  - Academic Case (/business-case) & Scenario Runner Modal         |
-|  - Member / Trainer / Admin Role Dashboards                       |
-|  - Mock Payment & Installment Modal                               |
-+-------------------------------------------------------------------+
-                                  |
-+-------------------------------------------------------------------+
-|                         Context Layer                             |
-|  - LanguageContext (Central i18n, RTL/LTR, Number/Currency Format) |
-|  - AuthContext (Session management, RBAC guard)                   |
-|  - ThemeContext (Dark / Light Theme State)                        |
-+-------------------------------------------------------------------+
-                                  |
-+-------------------------------------------------------------------+
-|                         Services Layer                            |
-|  - dataService (CRUD, Inventory, Collision Booking, Invoices)     |
-|  - scenarioService (12 Given/When/Then automated tests)           |
-|  - trainerService & memberService (Domain specific logic)         |
-+-------------------------------------------------------------------+
-                                  |
-+-------------------------------------------------------------------+
-|                      Storage & Persistence Layer                  |
-|  - Browser LocalStorage with Schemas & Integrity Guard            |
-|  - Initial Seed Hydration & Reset Engine                          |
-+-------------------------------------------------------------------+
-```
+## ۲. ساختار لایه‌ها
+1. **لایه ارائه (`src/pages` و `src/components`):**
+   - صفحات عمومی: `HomePage`, `PlansPage` (دارای جدول مقایسه پلن‌ها), `ClassesPage`, `ExercisesPage` (کتابخانه حرکات ورزشی `/exercises` و `/exercises/:id`), `StorePage` (متصل به انبار و سبد پایدار), `ProductDetailsPage`, `BusinessCasePage` (۱۰ تب جامع تحلیلی + ۳ ابزار تعاملی)
+   - کامپوننت‌های کتابخانه حرکات (`src/components/exercises/`):
+     - `ExerciseMotionViewer.jsx` — نمایشگر ۴ سطحی حرکت (GIF -> MP4/WebM -> SVG بیومکانیکی متوالی با کنترل پخش/توقف -> تصویر جایگزین در خطا)
+     - `ExerciseDetailsModal.jsx` — جزئیات کامل حرکت، وضعیت شروع، مراحل اجرا، خطاهای رایج، نکات ایمنی، حرکات جایگزین/مشابه و گارد نبود ویدئو
+     - `ExercisePickerModal.jsx` — انتخابگر مربی با فیلتر زنده برای افزودن یا جایگزینی حرکت
+     - `AdminExerciseManager.jsx` — مدیریت کاتالوگ حرکات، لینک رسانه و آرشیو غیرمخرب
+   - کامپوننت‌های کسب‌وکار فاز ۲ (`src/components/business/`):
+     - `EconomicBenefitsCalculator.jsx` — ماشین‌حساب منافع اقتصادی (سنتی در برابر دیجیتال) با Recharts
+     - `InteractiveFlowDiagrams.jsx` — دیاگرام تعاملی جریان داده (Data Flow) و جریان نقدینگی (Cash Flow)
+   - کامپوننت‌های تراکنشی و آزمون (`src/components/common/`):
+     - `MockPaymentModal.jsx` — تسویه دمو برای عضویت و فروشگاه با کد تخفیف، اقساط و تولید سفارش/فاکتور
+     - `ScenarioRunnerModal.jsx` — آزمونگر زنده ۲۲ سناریوی فاز ۱، فاز ۲ و کتابخانه حرکات
+   - پنل‌های محافظت‌شده با `ProtectedRoute`:
+     - عضو (`/member`, `/member/training`, `/member/nutrition`, `/member/measurements`, `/member/bookings`, `/member/orders`, `/member/payments`)
+     - مربی (`/trainer`, `/trainer/members`, `/trainer/calendar`, `/trainer/reports`)
+     - مدیر (`/admin`, `/admin/users`, `/admin/memberships`, `/admin/products`, `/admin/exercises`)
+2. **لایه کانتکست (`src/context`):** `AuthContext`, `LanguageContext`, `ThemeContext`.
+3. **لایه سرویس و قوانین کسب‌وکار (`src/services`):**
+   - `dataService.js` — منبع واحد حقیقت (Single Source of Truth) برای کاربران، پلن‌ها، کلاس‌ها، رزروها، محصولات، سبد خرید، کدهای تخفیف، سفارش‌ها، فاکتورها، اقساط و بوم BMC.
+   - `exerciseService.js` — مدیریت متمرکز کاتالوگ حرکات (`fitland_exercises`)، حل‌کننده حرکت در برنامه تمرینی (`resolveWorkoutExercise`) و لاگ عملکرد واقعی ورزشکار (`fitland_exercise_performances`).
+   - `scenarioService.js` — ۲۲ آزمون عملیاتی قابل اجرا (`SCN-01` تا `SCN-22`).
+   - `fitnessService.js`, `memberService.js`, `trainerService.js` — مدیریت یکپارچه و همگام برنامه تمرینی مربی و عضو، تغذیه و اندازه‌گیری‌ها.
+4. **لایه داده‌های علمی (`src/data/phase2BusinessData.js` و `src/data/exerciseLibrarySeed.js`):** محتوای دوزبانه ساختاریافته پرونده تحلیلی فاز ۲ و ۳۳ حرکت ورزشی دوزبانه.
 
 ---
 
-## ۲. لایه مدیریت حالت و زمینه‌ها (Context Architecture)
-
-### ۲.۱. سیستم بین‌المللی‌سازی متمرکز (`LanguageContext`)
-- **کلیدهای ترجمه:** دو ماژول متمرکز `/src/translations/fa.js` و `/src/translations/en.js`.
-- **انتقال بدون ریلود:** هوک `useLanguage()` وضعیت زبان (`fa` یا `en`) را تغییر می‌دهد. با این تغییر، خصوصیات `dir` و `lang` روی تگ ریشه `<html>` به‌صورت واکنشی (Reactive) تنظیم می‌شوند.
-- **تغییر تایپوگرافی:** در حالت فارسی فونت اختصاصی `Vazirmatn` با اعداد فارسی اعمال می‌شود و در حالت انگلیسی فونت استاندارد `Inter` با اعداد لاتین.
-- **فرمت‌کننده‌های ارزی:** توابع `formatCurrency` و `formatNumber` متناسب با زبان فعال خروجی تولید می‌کنند.
-
-### ۲.۲. مدیریت احراز هویت و دسترسی (`AuthContext` & `ProtectedRoute`)
-- **کنترل دسترسی مبتنی بر نقش (RBAC):** سه نقش `member`، `trainer` و `admin`.
-- **محافظت از مسیرها:** کامپوننت `ProtectedRoute` با ارزیابی نقش کاربر، از دسترسی غیرمجاز جلوگیری کرده و کاربر را به `/unauthorized` یا `/login` هدایت می‌کند.
-
----
-
-## ۳. لایه سرویس‌ها و منطق تجاری (Business Services Layer)
-
-### ۳.۱. موتور داده متمرکز (`dataService.js`)
-یک Singleton با مسئولیت‌های زیر:
-- **مدیریت کلاس‌ها و رزروها:** رهگیری صندلی‌های باقی‌مانده و بررسی عدم تداخل زمانی (`checkCollision`).
-- **مدیریت اقساط و فاکتورها:** محاسبه پیش‌پرداخت، مبلغ هر قسط، زمان‌بندی سررسید، پرداخت انفرادی اقساط و کاهش مانده بدهی.
-- **مدیریت موجودی انبار:** بررسی موجودی در زمان خرید و کسر بلادرنگ تعداد کالا در صورت پرداخت موفق.
-- **مدیریت بوم مدل کسب‌وکار (BMC):** امکان خواندن، اضافه کردن آیتم، حذف آیتم و بازنشانی بلوک‌های نه‌گانه.
-
-### ۳.۲. موتور ارزیابی خودکار سناریوها (`scenarioService.js`)
-- پیاده‌سازی ۱۲ سناریوی کاربری و تجاری به صورت کدهای تستی قابل اجرا در محیط کلاینت.
-- هر سناریو شامل توصیف `given`، `when` و `then` و یک تابع `run()` غیرهمگام است که مستقیماً `dataService` را فراخوانی نموده، شروط صحت را با assertion بررسی می‌کند و نتیجه بولی همراه با لاگ متنی ثبت می‌نماید.
-
----
-
-## ۴. ساختار کامپوننت‌ها و سلسله‌مراتب مسیرها
-
-```
-App
-├── Routes
-│   ├── PublicLayout
-│   │   ├── Navbar (LanguageToggle, ThemeToggle, Navigation)
-│   │   ├── Outlet
-│   │   │   ├── HomePage
-│   │   │   ├── AboutPage
-│   │   │   ├── PlansPage (MockPaymentModal)
-│   │   │   ├── TrainersPage (StarRating)
-│   │   │   ├── ClassesPage & ClassDetailsPage (BookingEngine)
-│   │   │   ├── StorePage & ProductDetailsPage (InstallmentCheckout)
-│   │   │   ├── BusinessCasePage (BMC, Calculator, ScenarioRunner)
-│   │   │   ├── ContactPage
-│   │   │   └── FaqPage
-│   │   └── Footer
-│   │
-│   ├── Auth Pages (/login, /register, /forgot-password)
-│   │
-│   ├── ProtectedRoute [member]
-│   │   └── DashboardLayout
-│   │       ├── MemberDashboard
-│   │       ├── MemberProfile / Training / Nutrition / Measurements
-│   │       └── MemberBookings & MemberPayments (Connected to dataService)
-│   │
-│   ├── ProtectedRoute [trainer]
-│   │   └── DashboardLayout
-│   │       ├── TrainerDashboard
-│   │       ├── TrainerMembers & Details
-│   │       ├── TrainerPlanEditor
-│   │       └── TrainerCalendar & Reports
-│   │
-│   └── ProtectedRoute [admin]
-│       └── DashboardLayout
-│           └── AdminDashboard (Users, Memberships, Products)
-```
-
----
-
-## ۵. راهبرد سازگاری cross-platform و Apple Silicon (M1)
-
-- پروژه از هیچ باینری بومی (Native C++ add-ons) وابسته به معماری x86 استفاده نمی‌کند.
-- بسته‌های npm همگی سازگار با موتور V8 و پردازنده‌های سری M اپل هستند.
-- اجرای پروژه نیازمند هیچ ابزار اضافی غیر از Node.js نسخه 18 یا بالاتر نبوده و با دستورات ساده `npm install` و `npm run dev` در ترمینال macOS اجرا می‌شود.
+## ۳. جریان تراکنش یکپارچه (`processOrderCheckout`)
+تمامی خریدهای عضویت و سبد فروشگاه از تابع متمرکز `dataService.processOrderCheckout()` عبور می‌کنند:
+1. اعتبارسنجی مبلغ (> 0)
+2. جلوگیری از خرید تکراری پلن فعال (برای عضویت) یا بررسی موجودی تک‌تک کالاها (برای فروشگاه)
+3. اعتبارسنجی کد تخفیف و محاسبه دقیق تخفیف و مبلغ نهایی
+4. مدیریت شبیه‌سازی شکست پرداخت بدون هیچ‌گونه تغییر در موجودی یا سفارش‌ها
+5. تولید `Order ID` و `Invoice ID` یکتا، ثبت پیش‌پرداخت/پرداخت کامل و جدول اقساط
+6. کسر اتمیک موجودی فروشگاه و انتشار رویداد `fitland_data_change` جهت به‌روزرسانی آنی پنل عضو و پنل مدیر

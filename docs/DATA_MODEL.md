@@ -1,147 +1,53 @@
-# سند مدل داده و پایگاه داده (Data Model Specification)
-## سامانه هوشمند فیت‌لند (FitLand)
-**دانشگاه یزد — دانشکده مهندسی کامپیوتر**  
-**پروژه درس مهندسی نرم‌افزار / پایگاه داده**  
-**دانشجو:** یلدا تقوی‌فرد  
+# مدل داده و یکپارچگی اطلاعات FitLand (فاز ۲)
+
+## ۱. کلیدهای LocalStorage (حفظ کامل داده‌های قبلی)
+مقداردهی اولیه (`dataService.init()`) به صورت **افزودنی (Additive)** است و هیچ کلید ذخیره‌شده قبلی کاربر را پاک نمی‌کند.
+
+| کلید LocalStorage | ماهیت داده | قوانین یکپارچگی |
+|:---|:---|:---|
+| `fitland_users` | کاربران ثبت‌شده (`member` / `trainer` / `admin`) | ایمیل یکتا؛ رمز دمو فقط برای شبیه‌سازی |
+| `fitland_trainers` | پروفایل مربیان، امتیاز وزنی، مربی برتر ماه | میانگین وزنی امتیاز با هر رأی بازمحاسبه می‌شود |
+| `fitland_classes` | کلاس‌های گروهی با `capacity` و `reserved` | `0 <= reserved <= capacity` |
+| `fitland_bookings` | رزروهای کلاس اعضا | جلوگیری از تداخل تاریخ+ساعت برای یک عضو |
+| `fitland_products` | کاتالوگ محصولات فروشگاه با موجودی زنده `stock` | `stock >= 0`؛ کسر اتمیک پس از تسویه موفق |
+| `fitland_cart` *(جدید فاز ۲)* | سبد خرید پایدار فروشگاه | تعداد هر کالا <= موجودی زنده انبار |
+| `fitland_orders` *(جدید فاز ۲)* | سفارش‌های عضویت و فروشگاه (`ORD-...`) | متصل به `invoiceId`؛ وضعیت‌های مجاز: `pending`, `processing`, `completed`, `cancelled` |
+| `fitland_invoices` | فاکتورهای نقدی و اقساطی (`INV-...`) | `paidTotal + remainingDebt === totalAmount`؛ مسدودسازی پرداخت تکراری قسط |
+| `fitland_bmc` / `fitland_bmc_en` | بوم مدل کسب‌وکار دوزبانه قابل ویرایش | ذخیره فوری پس از افزودن/ویرایش/حذف؛ بازنشانی صرفاً پس از تأیید کاربر |
+| `fitland_exercises` *(کتابخانه حرکات)* | کاتالوگ ۳۳+ حرکت دوزبانه با عضلات، وسایل، فرم اجرا و رسانه | ویرایش فقط با نقش `admin`؛ آرشیو غیرمخرب (`isActive: false`) با حفظ برنامه‌های قبلی |
+| `fitland_exercise_performances` *(عملکرد ورزشکار)* | ثبت ست، تکرار، وزنه و یادداشت واقعی عضو روی هر تمرین | ثبت مستقل از برنامه مربی (`status: completed \| not_completed`) بدون تغییر تجویز مربی |
+
+## ۱-ب. مدل‌های کتابخانه حرکات (`Exercise`, `WorkoutExercise`, `ExercisePerformance`)
+- **`Exercise`:** شامل `id`, `nameFa`, `nameEn`, `primaryMuscles[]`, `secondaryMuscles[]`, `equipment[]`, `difficulty`, `bodyPart`, `sportDiscipline`, `exerciseType`, `motionPattern`, `animationUrl`, `thumbnailUrl`, `suggestedGifPath`, `tutorialUrl`, `startingPositionFa/En`, `instructionsFa/En[]`, `commonMistakesFa/En[]`, `safetyNotesFa/En`, `alternativeIds[]`, `isActive`.
+- **`WorkoutExercise`:** شامل `id`, `exerciseId` (اتصال به کاتالوگ), `sets`, `reps`, `suggestedWeight`, `duration`, `restSeconds`, `weeklyFrequency`, `coachNote`, `order`.
+- **`ExercisePerformance`:** شامل `id`, `memberId`, `workoutExerciseId`, `exerciseId`, `dayId`, `status`, `actualSets`, `actualReps`, `actualWeight`, `duration`, `note`, `completedAt`.
 
 ---
 
-## ۱. نمای کلی و راهبرد پایدارسازی (Persistence Strategy)
-
-در این نسخه از سامانه، به منظور عملکرد کاملاً خودمختار و بدون نیاز به نصب پایگاه‌های داده سنگین (RDBMS) در هنگام داوری و دفاع، از یک **لایه شبیه‌ساز رابطه‌ای در LocalStorage مرورگر** با مدل داده شیءگرا و مکانیزم‌های حفظ جامعیت ارجاعی (Referential Integrity) استفاده شده است. تمامی داده‌ها در کلید `fitland_master_db_v2` ذخیره و مدیریت می‌شوند.
-
----
-
-## ۲. موجودیت‌های داده و ساختار فیلدها (Entities & Schemas)
-
-### ۲.۱. موجودیت کاربر (`User`)
-```typescript
-interface User {
-  id: string;               // کلید اصلی (مانند 'member-1', 'trainer-1', 'admin-1')
-  name: string;             // نام و نام خانوادگی
-  email: string;            // پست الکترونیک (منحصربه‌فرد)
-  phone: string;            // شماره تماس ۱۱ رقمی
-  role: 'member' | 'trainer' | 'admin';
-  avatar?: string;
-  joinDate: string;         // فرمت YYYY-MM-DD
+## ۲. ساختار موجودیت سفارش (`Order`)
+```json
+{
+  "id": "ORD-123456-42",
+  "memberId": "member-1",
+  "memberName": "علی رضایی",
+  "orderType": "membership | product",
+  "planId": "plan-3month | null",
+  "title": "عنوان فارسی سفارش",
+  "titleEn": "English Order Title",
+  "items": [{ "id": "prod-1", "name": "...", "quantity": 1, "unitPrice": 1850000 }],
+  "subtotal": 1850000,
+  "couponCode": "FITLAND10",
+  "discountAmount": 185000,
+  "finalAmount": 1665000,
+  "paymentMode": "full | installment",
+  "invoiceId": "INV-123456-77",
+  "receiptId": "REC-482910",
+  "status": "pending | processing | completed | cancelled",
+  "createdAt": "2026-11-29"
 }
 ```
 
-### ۲.۲. موجودیت مربی (`Trainer`)
-```typescript
-interface Trainer {
-  id: string;               // کلید اصلی
-  name: string;
-  nameEn: string;
-  specialty: string;        // تخصص (مانند بدنسازی، کراس‌فیت، پیلاتس)
-  specialtyEn: string;
-  rating: number;           // میانگین امتیاز ستاره‌ای (مثلاً 4.9)
-  reviewsCount: number;     // تعداد کل بازخوردها
-  activeStudents: number;   // تعداد شاگردان فعال
-  image: string;            // آدرس تصویر
-  bio: string;
-  bioEn: string;
-  badges: string[];
-}
-```
-
-### ۲.۳. موجودیت کلاس ورزشی (`ClassSession`)
-```typescript
-interface ClassSession {
-  id: string;               // کلید اصلی (مانند 'cls-1')
-  title: string;
-  titleEn: string;
-  trainerId: string;        // کلید خارجی به Trainer
-  trainerName: string;
-  category: string;         // دسته‌بندی کلاس
-  date: string;             // تاریخ برگزاری (YYYY-MM-DD)
-  time: string;             // ساعت برگزاری (مانند '17:00 - 18:30')
-  capacity: number;         // ظرفیت کل سالن
-  reserved: number;         // تعداد صندلی‌های رزروشده
-  price: number;            // هزینه هر سانس (تومان)
-  description: string;
-}
-```
-
-### ۲.۴. موجودیت رزرو کلاس (`Booking`)
-```typescript
-interface Booking {
-  id: string;               // کلید اصلی (مانند 'bkg-1718293021')
-  memberId: string;         // کلید خارجی به User
-  memberName: string;
-  classId: string;          // کلید خارجی به ClassSession
-  classTitle: string;
-  trainerId: string;
-  trainerName: string;
-  date: string;             // تاریخ سانس
-  time: string;             // بازه ساعت سانس
-  status: 'confirmed' | 'pending' | 'cancelled';
-  createdAt: string;
-}
-```
-
-### ۲.۵. موجودیت کالا در فروشگاه (`Product`)
-```typescript
-interface Product {
-  id: number | string;      // شناسه کالا
-  name: string;
-  nameEn: string;
-  category: string;
-  price: number;            // قیمت جاری (تومان)
-  originalPrice?: number;   // قیمت قبل از تخفیف
-  stock: number;            // تعداد موجودی انبار
-  rating: number;
-  reviews: number;
-  badge?: string;
-  specs: string;
-  image: string;
-}
-```
-
-### ۲.۶. موجودیت فاکتور و تقسیط (`Invoice` & `Installment`)
-```typescript
-interface Installment {
-  id: string;               // شناسه قسط (مانند 'inst-1')
-  number: number;           // شماره قسط (۱ تا ۶)
-  amount: number;           // مبلغ قسط به تومان
-  dueDate: string;          // تاریخ سررسید (YYYY-MM-DD)
-  status: 'paid' | 'pending';
-  paidAt?: string;
-}
-
-interface Invoice {
-  id: string;               // شناسه فاکتور (مانند 'INV-1001')
-  receiptId: string;        // کد رهگیری مالی آزمایشی
-  memberId: string;
-  memberName: string;
-  title: string;
-  titleEn: string;
-  totalAmount: number;
-  type: 'full' | 'installment';
-  downPayment: number;      // مبلغ پیش‌پرداخت
-  remainingDebt: number;    // مانده بدهی تسویه‌نشده
-  date: string;
-  status: 'active' | 'settled' | 'cancelled';
-  installments: Installment[];
-}
-```
-
----
-
-## ۳. قواعد جامعیت و انقیادها (Integrity Constraints)
-
-1. **قاعده پیشگیری از تداخل زمانی (Collision Avoidance Constraint):**
-   در جدول `Booking`، هیچ دو رکوردی برای یک `memberId` مجاز نیستند که `date` و `time` یکسان داشته باشند مگر آنکه وضعیت حداقل یکی از آنها `cancelled` باشد:
-   $$\forall b_1, b_2 \in \text{Bookings}: (b_1.memberId = b_2.memberId \land b_1.date = b_2.date \land b_1.time = b_2.time \land b_1.status \neq \text{'cancelled'} \land b_2.status \neq \text{'cancelled'}) \implies b_1.id = b_2.id$$
-
-2. **قاعده کنترل سقف ظرفیت کلاس (Capacity Constraint):**
-   تعداد رزروهای تاییدشده یک کلاس هرگز نباید از فیلد `capacity` آن تجاوز کند:
-   $$\text{ClassSession.reserved} \le \text{ClassSession.capacity}$$
-
-3. **قاعده توازن مالی اقساط (Financial Balance Invariant):**
-   مجموع پیش‌پرداخت به علاوه تمامی اقساط باید دقیقاً برابر با مبلغ کل فاکتور باشد:
-   $$\text{Invoice.downPayment} + \sum_{i \in \text{installments}} i.amount = \text{Invoice.totalAmount}$$
-
-4. **قاعده انبارداری و کسر موجودی (Stock Conservation Invariant):**
-   هنگام ثبت موفق سفارش کالا با تعداد $q$، موجودی جدید انبار برابر خواهد بود با:
-   $$\text{stock}_{new} = \max(0, \text{stock}_{old} - q)$$
+## ۳. کدهای تخفیف آزمایشی (Coupons)
+- `FITLAND10`: ۱۰٪ تخفیف (بدون حداقل مبلغ)
+- `WELCOME15`: ۱۵٪ تخفیف (حداقل مبلغ سفارش ۳۰۰٬۰۰۰ تومان)
+- `YAZD20`: ۲۰٪ تخفیف (حداقل مبلغ سفارش ۵۰۰٬۰۰۰ تومان)

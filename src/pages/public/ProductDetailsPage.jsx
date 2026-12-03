@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   ShoppingBag,
@@ -9,6 +9,8 @@ import {
   ArrowRight,
   ArrowLeft,
   CreditCard,
+  AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { dataService } from "../../services/dataService";
@@ -16,11 +18,19 @@ import MockPaymentModal from "../../components/common/MockPaymentModal";
 
 export default function ProductDetailsPage() {
   const { id } = useParams();
-  const { t, formatCurrency, formatNumber, isRtl } = useLanguage();
+  const { t, language, formatCurrency, formatNumber, isRtl } = useLanguage();
 
-  const product = dataService.getProductById(id);
+  const [product, setProduct] = useState(() => dataService.getProductById(id));
   const [added, setAdded] = useState(false);
+  const [feedback, setFeedback] = useState(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+
+  useEffect(() => {
+    const refresh = () => setProduct(dataService.getProductById(id));
+    refresh();
+    window.addEventListener("fitland_data_change", refresh);
+    return () => window.removeEventListener("fitland_data_change", refresh);
+  }, [id]);
 
   if (!product) {
     return (
@@ -33,6 +43,7 @@ export default function ProductDetailsPage() {
     );
   }
 
+  const outOfStock = product.stock <= 0;
   const displayName = isRtl ? product.name : product.nameEn || product.name;
   const displayCat = isRtl ? product.category : product.categoryEn || product.category;
   const displayDesc = isRtl
@@ -41,7 +52,18 @@ export default function ProductDetailsPage() {
   const displayBadge = isRtl ? product.badge : product.badgeEn || product.badge;
 
   const handleAddToCart = () => {
+    const res = dataService.addToCart(product.id, 1, language);
+    if (!res.success) {
+      setFeedback({ type: "error", text: res.message });
+      return;
+    }
     setAdded(true);
+    setFeedback({
+      type: "success",
+      text: isRtl
+        ? "کالا به سبد خرید اضافه شد. می‌توانید از صفحه فروشگاه تسویه کنید."
+        : "Added to your persisted cart. You can check out from the Store drawer.",
+    });
     setTimeout(() => setAdded(false), 2200);
   };
 
@@ -53,6 +75,17 @@ export default function ProductDetailsPage() {
           <span>{isRtl ? "بازگشت به فروشگاه" : "Back to Store"}</span>
         </Link>
       </div>
+
+      {feedback && (
+        <div className={`p2-store-alert ${feedback.type}`} style={{ marginBottom: 18 }}>
+          {feedback.type === "success" ? (
+            <CheckCircle2 size={18} />
+          ) : (
+            <AlertCircle size={18} />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
 
       <div className="product-details-grid">
         <div className="product-gallery-frame">
@@ -72,11 +105,11 @@ export default function ProductDetailsPage() {
 
           <div className="product-rating-row">
             <div className="stars-cluster">
-              {"★".repeat(Math.round(product.rating))}
+              {"★".repeat(Math.round(product.rating || 4.8))}
             </div>
-            <strong>{formatNumber(product.rating)}</strong>
+            <strong>{formatNumber(product.rating || 4.8)}</strong>
             <span>
-              ({formatNumber(product.reviews)}{" "}
+              ({formatNumber(product.reviews || 0)}{" "}
               {isRtl ? "دیدگاه خریداران تاییدشده" : "verified buyer reviews"})
             </span>
           </div>
@@ -92,8 +125,12 @@ export default function ProductDetailsPage() {
                 </span>
               )}
             </div>
-            <span className="stock-status in-stock">
-              {isRtl
+            <span className={`stock-status ${outOfStock ? "out-of-stock" : "in-stock"}`}>
+              {outOfStock
+                ? isRtl
+                  ? "✕ اتمام موجودی انبار"
+                  : "✕ Currently Out of Stock"
+                : isRtl
                 ? `✓ موجود در انبار مرکزی (${formatNumber(product.stock)} عدد)`
                 : `✓ In Stock (${formatNumber(product.stock)} units available)`}
             </span>
@@ -129,8 +166,8 @@ export default function ProductDetailsPage() {
               <li>
                 <strong>{isRtl ? "امکان خرید اقساطی:" : "Installments:"}</strong>{" "}
                 {isRtl
-                  ? "بله، در اقساط ۲ تا ۴ ماهه بدون سود"
-                  : "Yes — 2 to 4 interest-free monthly installments"}
+                  ? "بله، در اقساط ۲ تا ۴ ماهه بدون سود (دمو)"
+                  : "Yes — 2 to 4 demo monthly installments"}
               </li>
             </ul>
           </div>
@@ -138,6 +175,7 @@ export default function ProductDetailsPage() {
           <div className="product-actions-group">
             <button
               type="button"
+              disabled={outOfStock}
               className="chic-btn chic-btn-ghost btn-lg"
               onClick={handleAddToCart}
             >
@@ -149,13 +187,14 @@ export default function ProductDetailsPage() {
               ) : (
                 <>
                   <ShoppingBag size={18} />
-                  <span>{t("addToCart")}</span>
+                  <span>{outOfStock ? (isRtl ? "ناموجود" : "Out of Stock") : t("addToCart")}</span>
                 </>
               )}
             </button>
 
             <button
               type="button"
+              disabled={outOfStock}
               className="chic-btn chic-btn-primary btn-lg"
               onClick={() => setIsPaymentModalOpen(true)}
             >
@@ -193,9 +232,24 @@ export default function ProductDetailsPage() {
           titleEn: product.nameEn,
           price: product.price,
           type: "product",
+          items: [
+            {
+              id: product.id,
+              name: product.name,
+              nameEn: product.nameEn,
+              price: product.price,
+              quantity: 1,
+            },
+          ],
         }}
-        onSuccess={() => {
-          dataService.updateProductStock(product.id, -1);
+        onSuccess={(inv, ord) => {
+          setProduct(dataService.getProductById(id));
+          setFeedback({
+            type: "success",
+            text: isRtl
+              ? `سفارش ${ord.id} و فاکتور ${inv.id} با موفقیت ثبت و موجودی انبار کسر شد.`
+              : `Order ${ord.id} and invoice ${inv.id} saved; stock updated.`,
+          });
         }}
       />
     </div>

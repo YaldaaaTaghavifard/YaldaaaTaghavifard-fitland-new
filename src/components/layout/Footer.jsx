@@ -35,6 +35,7 @@ export default function Footer() {
           <Link to="/plans">{t("navPlans")}</Link>
           <Link to="/trainers">{t("navTrainers")}</Link>
           <Link to="/classes">{t("navClasses")}</Link>
+          <Link to="/exercises">{t("navExercises")}</Link>
           <Link to="/store">{t("navStore")}</Link>
         </div>
 

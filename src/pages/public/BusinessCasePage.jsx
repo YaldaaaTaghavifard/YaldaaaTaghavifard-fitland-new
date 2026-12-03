@@ -20,15 +20,25 @@ import {
   Check,
   Clock,
   Lock,
+  GitBranch,
+  Pencil,
+  X,
+  ExternalLink,
+  Link2,
+  Info,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { dataService } from "../../services/dataService";
 import { businessCaseContent } from "../../translations/businessCaseContent";
+import { phase2BusinessData } from "../../data/phase2BusinessData";
 import ScenarioRunnerModal from "../../components/common/ScenarioRunnerModal";
+import EconomicBenefitsCalculator from "../../components/business/EconomicBenefitsCalculator";
+import InteractiveFlowDiagrams from "../../components/business/InteractiveFlowDiagrams";
 
 const TAB_ICONS = {
   discovery: Target,
   value: Sparkles,
+  intermediary: GitBranch,
   bmc: Layers,
   competitors: TrendingUp,
   personas: Users,
@@ -38,9 +48,22 @@ const TAB_ICONS = {
   roadmap: MapPin,
 };
 
+const BMC_META_MAP = {
+  keyPartnerships: "kp",
+  keyActivities: "ka",
+  keyResources: "kr",
+  valuePropositions: "vp",
+  customerRelationships: "cr",
+  channels: "ch",
+  customerSegments: "cs",
+  costStructure: "cst",
+  revenueStreams: "rs",
+};
+
 export default function BusinessCasePage() {
-  const { t, language, formatCurrency, formatNumber } = useLanguage();
+  const { t, language, isRtl, formatCurrency, formatNumber } = useLanguage();
   const content = businessCaseContent[language] || businessCaseContent.fa;
+  const p2 = phase2BusinessData[language] || phase2BusinessData.fa;
   const contentSectionRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState("discovery");
@@ -48,25 +71,47 @@ export default function BusinessCasePage() {
 
   // Editable BMC state synced with active language
   const [bmc, setBmc] = useState(() => dataService.getBMC(language));
+  const [selectedBmcBlock, setSelectedBmcBlock] = useState("valuePropositions");
   const [editingBlock, setEditingBlock] = useState(null);
   const [newItemText, setNewItemText] = useState("");
+  const [editingItem, setEditingItem] = useState(null); // { blockKey, index, text }
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [bmcFeedback, setBmcFeedback] = useState("");
 
   useEffect(() => {
     setBmc(dataService.getBMC(language));
     setEditingBlock(null);
     setNewItemText("");
+    setEditingItem(null);
+    setConfirmResetOpen(false);
   }, [language]);
 
-  // Interactive Economics Calculator State
+  // Build enhanced 10-tab navigation (inserting Intermediary & Flows right after Value)
+  const enhancedTabs = useMemo(() => {
+    const intermediaryTab = {
+      id: "intermediary",
+      num: isRtl ? "۳" : "3",
+      label: isRtl ? "واسطه‌گری و جریان‌ها" : "Intermediary & Flows",
+    };
+    const result = [];
+    let counter = 1;
+    for (const tab of content.tabs) {
+      result.push({ ...tab, num: formatNumber(counter++) });
+      if (tab.id === "value") {
+        result.push({ ...intermediaryTab, num: formatNumber(counter++) });
+      }
+    }
+    return result;
+  }, [content.tabs, isRtl, formatNumber]);
+
+  // Interactive Unit Economics Calculator State (Hypothetical)
   const [calcActiveUsers, setCalcActiveUsers] = useState(1200);
   const [calcMonthlySubPrice, setCalcMonthlySubPrice] = useState(1200000);
   const [calcChurnRate, setCalcChurnRate] = useState(4.0);
   const [calcCac, setCalcCac] = useState(450000);
 
   const economics = useMemo(() => {
-    const commissionRevenuePerUser = 25000 * 3; // 75,000 تومان کارمزد میانگین کلاس‌ها
-    const arpu = calcMonthlySubPrice + commissionRevenuePerUser;
-
+    const arpu = calcMonthlySubPrice;
     const churnDecimal = Math.max(0.005, calcChurnRate / 100);
     const averageLifespanMonths = 1 / churnDecimal;
     const ltv = Math.round(arpu * averageLifespanMonths);
@@ -88,8 +133,8 @@ export default function BusinessCasePage() {
     };
   }, [calcActiveUsers, calcMonthlySubPrice, calcChurnRate, calcCac]);
 
-  const handleJumpToBmc = () => {
-    setActiveTab("bmc");
+  const jumpToTab = (tabId) => {
+    setActiveTab(tabId);
     setTimeout(() => {
       contentSectionRef.current?.scrollIntoView({
         behavior: "smooth",
@@ -98,16 +143,47 @@ export default function BusinessCasePage() {
     }, 60);
   };
 
+  const showBmcToast = (msg) => {
+    setBmcFeedback(msg);
+    setTimeout(() => setBmcFeedback(""), 3200);
+  };
+
   const handleAddBmcItem = (blockKey) => {
-    if (!newItemText.trim()) return;
+    const trimmed = newItemText.trim();
+    if (!trimmed) return;
     const updated = {
       ...bmc,
-      [blockKey]: [...(bmc[blockKey] || []), newItemText.trim()],
+      [blockKey]: [...(bmc[blockKey] || []), trimmed],
     };
     setBmc(updated);
     dataService.updateBMC(updated, language);
     setNewItemText("");
     setEditingBlock(null);
+    showBmcToast(
+      isRtl ? "مورد جدید با موفقیت در بوم ذخیره شد." : "New item saved to BMC."
+    );
+  };
+
+  const handleStartEditItem = (blockKey, index, text) => {
+    setEditingItem({ blockKey, index, text });
+    setSelectedBmcBlock(blockKey);
+  };
+
+  const handleSaveEditItem = () => {
+    if (!editingItem || !editingItem.text.trim()) return;
+    const { blockKey, index, text } = editingItem;
+    const updated = {
+      ...bmc,
+      [blockKey]: (bmc[blockKey] || []).map((item, i) =>
+        i === index ? text.trim() : item
+      ),
+    };
+    setBmc(updated);
+    dataService.updateBMC(updated, language);
+    setEditingItem(null);
+    showBmcToast(
+      isRtl ? "تغییر مورد بوم در حافظه محلی ذخیره شد." : "BMC item updated in LocalStorage."
+    );
   };
 
   const handleRemoveBmcItem = (blockKey, index) => {
@@ -117,22 +193,42 @@ export default function BusinessCasePage() {
     };
     setBmc(updated);
     dataService.updateBMC(updated, language);
+    if (
+      editingItem &&
+      editingItem.blockKey === blockKey &&
+      editingItem.index === index
+    ) {
+      setEditingItem(null);
+    }
+    showBmcToast(isRtl ? "مورد انتخاب‌شده حذف شد." : "Item removed from BMC.");
   };
 
-  const handleResetBMC = () => {
+  const handleConfirmResetBMC = () => {
     const resetData = dataService.resetBMC(language);
     setBmc(resetData);
     setEditingBlock(null);
+    setEditingItem(null);
     setNewItemText("");
+    setConfirmResetOpen(false);
+    showBmcToast(
+      isRtl
+        ? "بوم مدل کسب‌وکار به حالت پیش‌فرض علمی بازنشانی شد."
+        : "Business Model Canvas restored to default template."
+    );
   };
 
   const renderBmcBlock = (blockKey, extraClass = "") => {
     const meta = content.sec3.blocks[blockKey];
     const items = bmc[blockKey] || [];
-    const isEditing = editingBlock === blockKey;
+    const isAdding = editingBlock === blockKey;
+    const isSelected = selectedBmcBlock === blockKey;
 
     return (
-      <div className={`bmc-block ${extraClass}`} key={blockKey}>
+      <div
+        className={`bmc-block ${extraClass} ${isSelected ? "bmc-selected" : ""}`}
+        key={blockKey}
+        onClick={() => setSelectedBmcBlock(blockKey)}
+      >
         <div className="bmc-block-head">
           <div className="bmc-head-title-group">
             <span className="bmc-block-num">{meta.num}</span>
@@ -143,9 +239,11 @@ export default function BusinessCasePage() {
           </div>
           <button
             type="button"
-            className={`bmc-add-btn ${isEditing ? "active" : ""}`}
-            onClick={() => {
-              setEditingBlock(isEditing ? null : blockKey);
+            className={`bmc-add-btn ${isAdding ? "active" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedBmcBlock(blockKey);
+              setEditingBlock(isAdding ? null : blockKey);
               setNewItemText("");
             }}
             title={content.sec3.addTitle}
@@ -156,24 +254,87 @@ export default function BusinessCasePage() {
         </div>
 
         <ul className="bmc-items">
-          {items.map((item, idx) => (
-            <li key={`${blockKey}-${idx}`}>
-              <span className="bmc-item-text">{item}</span>
-              <button
-                type="button"
-                className="bmc-delete-btn"
-                onClick={() => handleRemoveBmcItem(blockKey, idx)}
-                title={content.sec3.deleteTitle}
-                aria-label={content.sec3.deleteTitle}
-              >
-                <Trash2 size={13} />
-              </button>
+          {items.length === 0 ? (
+            <li className="bmc-empty-item">
+              <span>{isRtl ? "موردی ثبت نشده — روی + کلیک کنید." : "No items — click + to add."}</span>
             </li>
-          ))}
+          ) : (
+            items.map((item, idx) => {
+              const isItemEditing =
+                editingItem?.blockKey === blockKey && editingItem?.index === idx;
+              return (
+                <li key={`${blockKey}-${idx}`}>
+                  {isItemEditing ? (
+                    <div
+                      className="bmc-inline-edit"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="text"
+                        value={editingItem.text}
+                        onChange={(e) =>
+                          setEditingItem((prev) => ({ ...prev, text: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveEditItem();
+                          } else if (e.key === "Escape") {
+                            setEditingItem(null);
+                          }
+                        }}
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        className="bmc-inline-save"
+                        onClick={handleSaveEditItem}
+                        title={isRtl ? "ذخیره" : "Save"}
+                      >
+                        <Check size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="bmc-inline-cancel"
+                        onClick={() => setEditingItem(null)}
+                        title={isRtl ? "انصراف" : "Cancel"}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="bmc-item-text">{item}</span>
+                      <div className="bmc-item-actions" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="bmc-edit-btn"
+                          onClick={() => handleStartEditItem(blockKey, idx, item)}
+                          title={isRtl ? "ویرایش مورد" : "Edit item"}
+                          aria-label={isRtl ? "ویرایش مورد" : "Edit item"}
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="bmc-delete-btn"
+                          onClick={() => handleRemoveBmcItem(blockKey, idx)}
+                          title={content.sec3.deleteTitle}
+                          aria-label={content.sec3.deleteTitle}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })
+          )}
         </ul>
 
-        {isEditing && (
-          <div className="bmc-add-input">
+        {isAdding && (
+          <div className="bmc-add-input" onClick={(e) => e.stopPropagation()}>
             <input
               type="text"
               value={newItemText}
@@ -204,10 +365,16 @@ export default function BusinessCasePage() {
           <span>
             {formatNumber(items.length)} {content.sec3.itemsCountSuffix}
           </span>
+          <span className="bmc-inspect-hint">
+            {isRtl ? "کلیک برای تحلیل پیوندها" : "Click to inspect links"}
+          </span>
         </div>
       </div>
     );
   };
+
+  const selectedBmcMeta = content.sec3.blocks[selectedBmcBlock];
+  const selectedBmcDeep = p2.bmcMeta[BMC_META_MAP[selectedBmcBlock]];
 
   return (
     <div className="business-case-page">
@@ -241,20 +408,40 @@ export default function BusinessCasePage() {
             <button
               type="button"
               className="chic-btn chic-btn-ghost"
-              onClick={handleJumpToBmc}
+              onClick={() => jumpToTab("bmc")}
             >
               <Layers size={16} />
               <span>{content.ctaBmc}</span>
+            </button>
+            <button
+              type="button"
+              className="chic-btn chic-btn-ghost"
+              onClick={() => jumpToTab("economics")}
+            >
+              <Calculator size={16} />
+              <span>
+                {isRtl ? "ماشین‌حساب منافع اقتصادی" : "Economic Calculator"}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="chic-btn chic-btn-ghost"
+              onClick={() => jumpToTab("intermediary")}
+            >
+              <GitBranch size={16} />
+              <span>
+                {isRtl ? "دیاگرام داده و نقدینگی" : "Data & Cash Flows"}
+              </span>
             </button>
           </div>
         </div>
       </section>
 
-      {/* 9 Navigation Tabs */}
+      {/* 10 Navigation Tabs */}
       <nav className="case-tabs-nav-bar" aria-label={content.tabsAriaLabel}>
         <div className="container tabs-scroll-wrapper">
-          {content.tabs.map((tab) => {
-            const IconComponent = TAB_ICONS[tab.id];
+          {enhancedTabs.map((tab) => {
+            const IconComponent = TAB_ICONS[tab.id] || Target;
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -381,16 +568,141 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 2: Multi-Sided Value Creation
+            TAB 2: Value Proposition Formulation & Use vs Exchange Value
         ============================================================ */}
         {activeTab === "value" && (
           <section className="case-tab-content">
             <div className="case-section-intro">
               <span className="case-eyebrow">{content.sec2.eyebrow}</span>
-              <h2>{content.sec2.title}</h2>
+              <h2>{p2.valuePropositions.sectionTitle}</h2>
               <p>{content.sec2.subtitle}</p>
             </div>
 
+            {/* Formula Banner */}
+            <div className="p2-callout-banner">
+              <Sparkles size={18} />
+              <span>{p2.valuePropositions.formulaBanner}</span>
+            </div>
+
+            {/* Formal Value Proposition Cards for Gym Admin, Trainer, Member */}
+            <div className="p2-vp-stack">
+              {p2.valuePropositions.segments.map((seg) => (
+                <article className="case-card p2-vp-card" key={seg.id}>
+                  <div className="p2-vp-head">
+                    <h3>{seg.roleTitle}</h3>
+                    <span className="p2-role-badge">{seg.badge}</span>
+                  </div>
+
+                  <blockquote className="p2-vp-formula">{seg.formula}</blockquote>
+
+                  <div className="p2-six-q-grid">
+                    {seg.sixQuestions.map((item, idx) => (
+                      <div className="p2-six-q-box" key={idx}>
+                        <strong>{item.q}</strong>
+                        <p>{item.a}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="p2-fbe-wrap">
+                    <h4>{p2.valuePropositions.featureVsBenefitTitle}</h4>
+                    <div className="table-responsive">
+                      <table className="case-table">
+                        <thead>
+                          <tr>
+                            <th>{isRtl ? "ویژگی فنی (Feature)" : "Feature"}</th>
+                            <th>{isRtl ? "منفعت واقعی (Benefit)" : "Benefit"}</th>
+                            <th>{isRtl ? "تجربه کاربر (Experience)" : "Experience"}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {seg.fbeTable.map((row, idx) => (
+                            <tr key={idx}>
+                              <td className="td-strong">{row.feature}</td>
+                              <td>{row.benefit}</td>
+                              <td>{row.experience}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="p2-info-note">
+              <Info size={16} />
+              <span>{p2.valuePropositions.featureVsBenefitNote}</span>
+            </div>
+
+            {/* 2. Use Value vs Exchange Value */}
+            <div className="p2-block-divider" />
+            <div className="case-section-intro">
+              <span className="case-eyebrow">
+                {isRtl ? "الزام ۲ فاز دوم" : "Phase 2 Requirement #2"}
+              </span>
+              <h2>{p2.useVsExchange.sectionTitle}</h2>
+            </div>
+
+            <div className="p2-def-grid">
+              {p2.useVsExchange.definitions.map((def, i) => (
+                <div className="case-card p2-def-card" key={i}>
+                  <h3>{def.term}</h3>
+                  <p>{def.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="p2-callout-banner tone-green">
+              <CheckCircle2 size={18} />
+              <span>{p2.useVsExchange.ruleBox}</span>
+            </div>
+
+            <div className="p2-use-exchange-grid">
+              {p2.useVsExchange.actors.map((actor) => (
+                <article className="case-card p2-ue-card" key={actor.id}>
+                  <h3>{actor.name}</h3>
+                  <dl className="p2-ue-list">
+                    <div>
+                      <dt>{isRtl ? "ارزش کاربردی (Use Value)" : "Use Value"}</dt>
+                      <dd>{actor.useValue}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "ارزش مبادله‌ای (Exchange Value)" : "Exchange Value"}</dt>
+                      <dd>{actor.exchangeValue}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "هزینه مالی" : "Financial Cost"}</dt>
+                      <dd>{actor.financialCost}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "هزینه زمانی" : "Time Cost"}</dt>
+                      <dd>{actor.timeCost}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "منفعت عملیاتی" : "Operational Benefit"}</dt>
+                      <dd>{actor.operationalBenefit}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "کاهش اصطکاک مبادله" : "Friction Reduction"}</dt>
+                      <dd>{actor.frictionReduction}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "توجیه منطقی پرداخت" : "Rational Willingness to Pay"}</dt>
+                      <dd>{actor.willingnessToPay}</dd>
+                    </div>
+                    <div className="p2-ue-assumption">
+                      <dt>{isRtl ? "محدودیت‌ها و فرضیات (صادقانه)" : "Limitations & Assumptions"}</dt>
+                      <dd>{actor.assumptions}</dd>
+                    </div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+
+            {/* Preserved Multi-Sided Stakeholder Summary */}
+            <div className="p2-block-divider" />
             <div className="value-stakeholders-grid">
               {content.sec2.stakeholders.map((st) => {
                 const Icon =
@@ -436,7 +748,129 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 3: Interactive Business Model Canvas (BMC)
+            TAB 3: Value-Creating Intermediary Role + Interactive Flows
+        ============================================================ */}
+        {activeTab === "intermediary" && (
+          <section className="case-tab-content">
+            <div className="case-section-intro">
+              <span className="case-eyebrow">
+                {isRtl ? "الزام ۳ فاز دوم + مزیت تکمیلی ۳" : "Phase 2 Requirement #3 + Bonus #3"}
+              </span>
+              <h2>{p2.intermediary.sectionTitle}</h2>
+              <p>{p2.intermediary.intro}</p>
+            </div>
+
+            {/* 4 Functions of Value-Creating Intermediaries */}
+            <div className="p2-functions-stack">
+              {p2.intermediary.fourFunctions.map((fn) => (
+                <article className="case-card p2-func-card" key={fn.id}>
+                  <h3>{fn.title}</h3>
+                  <p className="p2-func-concept">{fn.concept}</p>
+
+                  {fn.beforeSteps && (
+                    <div className="p2-before-after-grid">
+                      <div className="p2-ba-box before">
+                        <h4>{fn.beforeTitle}</h4>
+                        <ul>
+                          {fn.beforeSteps.map((s, i) => (
+                            <li key={i}>{s}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="p2-ba-box after">
+                        <h4>{fn.afterTitle}</h4>
+                        <ul>
+                          {fn.afterSteps.map((s, i) => (
+                            <li key={i}>{s}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  {fn.digitalVsHuman && (
+                    <div className="p2-info-note">
+                      <TrendingUp size={16} />
+                      <span>{fn.digitalVsHuman}</span>
+                    </div>
+                  )}
+
+                  {fn.roles && (
+                    <div className="p2-spec-grid">
+                      {fn.roles.map((r, i) => (
+                        <div className="p2-spec-box" key={i}>
+                          <strong>{r.role}</strong>
+                          <p>{r.focus}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {fn.examples && (
+                    <ul className="p2-check-list">
+                      {fn.examples.map((ex, i) => (
+                        <li key={i}>
+                          <CheckCircle2 size={15} />
+                          <span>{ex}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
+              ))}
+            </div>
+
+            {/* Value-Creating Intermediary vs Non-Productive Broker */}
+            <div className="case-card full-width" style={{ marginTop: 22 }}>
+              <h3 style={{ marginBottom: 14 }}>{p2.intermediary.intermediaryVsBroker.title}</h3>
+              <div className="table-responsive">
+                <table className="case-table">
+                  <thead>
+                    <tr>
+                      {p2.intermediary.intermediaryVsBroker.headers.map((h, i) => (
+                        <th key={i} className={i === 2 ? "col-fitland" : ""}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {p2.intermediary.intermediaryVsBroker.rows.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="td-strong">{row[0]}</td>
+                        <td>{row[1]}</td>
+                        <td className="col-fitland td-fitland">{row[2]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Ethical Anti-Disintermediation Strategy */}
+            <div className="case-card full-width" style={{ marginTop: 22 }}>
+              <h3>{p2.intermediary.antiDisintermediation.title}</h3>
+              <p className="text-muted" style={{ marginTop: 8, marginBottom: 16 }}>
+                {p2.intermediary.antiDisintermediation.principle}
+              </p>
+              <div className="p2-anti-grid">
+                {p2.intermediary.antiDisintermediation.mechanisms.map((m, idx) => (
+                  <div className="p2-anti-card" key={idx}>
+                    <strong>{m.title}</strong>
+                    <p>{m.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bonus 3: Interactive Data Flow & Cash Flow Diagrams */}
+            <div className="p2-block-divider" />
+            <InteractiveFlowDiagrams />
+          </section>
+        )}
+
+        {/* ============================================================
+            TAB 4: Interactive Business Model Canvas (BMC)
         ============================================================ */}
         {activeTab === "bmc" && (
           <section className="case-tab-content" id="bmc-section">
@@ -444,7 +878,11 @@ export default function BusinessCasePage() {
               <div>
                 <span className="case-eyebrow">{content.sec3.eyebrow}</span>
                 <h2>{content.sec3.title}</h2>
-                <p>{content.sec3.subtitle}</p>
+                <p>
+                  {isRtl
+                    ? "روی هر یک از ۹ بخش بوم کلیک کنید تا تحلیل ارتباط آن با سایر اجزا را ببینید؛ همچنین می‌توانید موارد را اضافه، ویرایش یا حذف کنید (ذخیره خودکار در LocalStorage)."
+                    : "Click any of the 9 BMC blocks to inspect its interconnections; add, edit, or delete items with automatic LocalStorage persistence."}
+                </p>
               </div>
               <div className="bmc-header-actions">
                 <span className="bmc-saved-hint">
@@ -454,7 +892,7 @@ export default function BusinessCasePage() {
                 <button
                   type="button"
                   className="chic-btn chic-btn-ghost btn-sm"
-                  onClick={handleResetBMC}
+                  onClick={() => setConfirmResetOpen(true)}
                 >
                   <RotateCcw size={15} />
                   <span>{content.sec3.resetBtn}</span>
@@ -462,85 +900,167 @@ export default function BusinessCasePage() {
               </div>
             </div>
 
+            {/* In-page Confirmation before Reset (No window.confirm!) */}
+            {confirmResetOpen && (
+              <div className="p2-confirm-bar">
+                <div className="p2-confirm-text">
+                  <AlertTriangle size={18} />
+                  <span>
+                    {isRtl
+                      ? "آیا از بازنشانی کل بوم مدل کسب‌وکار به نسخه پیش‌فرض مطمئن هستید؟ تغییرات سفارشی شما جایگزین می‌شوند."
+                      : "Are you sure you want to reset the Business Model Canvas to defaults? Your custom edits will be replaced."}
+                  </span>
+                </div>
+                <div className="p2-confirm-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={handleConfirmResetBMC}
+                  >
+                    {isRtl ? "بله، بازنشانی شود" : "Yes, Reset BMC"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline"
+                    onClick={() => setConfirmResetOpen(false)}
+                  >
+                    {isRtl ? "انصراف" : "Cancel"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {bmcFeedback && (
+              <div className="p2-toast-inline">
+                <CheckCircle2 size={16} />
+                <span>{bmcFeedback}</span>
+              </div>
+            )}
+
+            {/* Selected BMC Block Inspector */}
+            {selectedBmcMeta && selectedBmcDeep && (
+              <div className="p2-bmc-inspector">
+                <div className="p2-bmc-inspector-head">
+                  <div>
+                    <span className="p2-inspector-tag">
+                      {isRtl ? `بخش انتخاب‌شده (#${selectedBmcMeta.num})` : `Selected Block (#${selectedBmcMeta.num})`}
+                    </span>
+                    <h3>
+                      {selectedBmcMeta.title} <small>({selectedBmcMeta.en})</small>
+                    </h3>
+                  </div>
+                  <span className="p2-bmc-count-pill">
+                    {formatNumber((bmc[selectedBmcBlock] || []).length)} {content.sec3.itemsCountSuffix}
+                  </span>
+                </div>
+                <p className="p2-bmc-inspector-desc">{selectedBmcDeep.desc}</p>
+                <div className="p2-bmc-links-row">
+                  <span className="p2-bmc-links-label">
+                    <Link2 size={14} />
+                    {isRtl ? "پیوند با سایر بخش‌های بوم:" : "Connected BMC Blocks:"}
+                  </span>
+                  <div className="p2-bmc-link-tags">
+                    {selectedBmcDeep.links.map((lnk, idx) => (
+                      <span className="p2-bmc-link-tag" key={idx}>
+                        {lnk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="bmc-canvas-shell">
               <div className="bmc-grid">
-                {/* Col 1: Key Partnerships */}
                 {renderBmcBlock("keyPartnerships", "bmc-tall")}
 
-                {/* Col 2: Key Activities + Key Resources */}
                 <div className="bmc-block-column">
                   {renderBmcBlock("keyActivities")}
                   {renderBmcBlock("keyResources")}
                 </div>
 
-                {/* Col 3: Value Propositions (Center Highlight) */}
                 {renderBmcBlock("valuePropositions", "bmc-tall bmc-featured")}
 
-                {/* Col 4: Customer Relationships + Channels */}
                 <div className="bmc-block-column">
                   {renderBmcBlock("customerRelationships")}
                   {renderBmcBlock("channels")}
                 </div>
 
-                {/* Col 5: Customer Segments */}
                 {renderBmcBlock("customerSegments", "bmc-tall")}
               </div>
 
-              {/* Bottom Row: Cost Structure & Revenue Streams */}
               <div className="bmc-bottom-row">
                 {renderBmcBlock("costStructure", "bmc-bottom-block")}
-                {renderBmcBlock(
-                  "revenueStreams",
-                  "bmc-bottom-block bmc-revenue"
-                )}
+                {renderBmcBlock("revenueStreams", "bmc-bottom-block bmc-revenue")}
               </div>
             </div>
           </section>
         )}
 
         {/* ============================================================
-            TAB 4: Competitor Analysis & Differentiation
+            TAB 5: Verified Competitor Analysis Matrix (15 Uniform Criteria)
         ============================================================ */}
         {activeTab === "competitors" && (
           <section className="case-tab-content">
             <div className="case-section-intro">
               <span className="case-eyebrow">{content.sec4.eyebrow}</span>
-              <h2>{content.sec4.title}</h2>
-              <p>{content.sec4.subtitle}</p>
+              <h2>{p2.competitorMatrix.sectionTitle}</h2>
+              <p>{p2.competitorMatrix.methodologyNote}</p>
             </div>
 
+            {/* Verified 15-Criteria Comparison Table */}
             <div className="case-card full-width">
               <div className="table-responsive">
                 <table className="case-table competitor-table competitor-table-wide">
                   <thead>
                     <tr>
-                      {content.sec4.headers.map((head, idx) => (
-                        <th key={idx} className={idx === 1 ? "col-fitland" : ""}>
-                          {head}
+                      <th>{isRtl ? "معیار مقایسه (۱۵ معیار یکسان)" : "Evaluation Criterion (15 Uniform Criteria)"}</th>
+                      {p2.competitorMatrix.competitors.map((comp) => (
+                        <th
+                          key={comp.id}
+                          className={comp.id === "fitland" ? "col-fitland" : ""}
+                        >
+                          <div className="p2-comp-th">
+                            <span>{comp.name}</span>
+                            <small>{comp.category}</small>
+                            {comp.url && (
+                              <a
+                                href={comp.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p2-comp-link"
+                              >
+                                <ExternalLink size={11} />
+                                <span>{comp.url.replace("https://", "").replace("www.", "")}</span>
+                              </a>
+                            )}
+                          </div>
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {content.sec4.rows.map((row, idx) => (
+                    {p2.competitorMatrix.criteria.map((row, idx) => (
                       <tr key={idx}>
-                        <td className="td-strong">{row.feature}</td>
-                        <td
-                          className={`col-fitland td-fitland ${
-                            row.fitlandHighlight ? "td-fitland-green" : ""
-                          }`}
-                        >
-                          {row.fitland}
-                        </td>
-                        {row.cells.map((cell, cIdx) => (
-                          <td key={cIdx}>
-                            {cell.research ? (
-                              <span className="badge-research">{cell.text}</span>
-                            ) : (
-                              cell.text
-                            )}
-                          </td>
-                        ))}
+                        <td className="td-strong">{row.label}</td>
+                        {p2.competitorMatrix.competitors.map((comp) => {
+                          const val = row.values[comp.id];
+                          const isUnverified =
+                            val.includes("نامشخص") || val.includes("Unverified");
+                          const isFitland = comp.id === "fitland";
+                          return (
+                            <td
+                              key={comp.id}
+                              className={isFitland ? "col-fitland td-fitland" : ""}
+                            >
+                              {isUnverified ? (
+                                <span className="badge-research">{val}</span>
+                              ) : (
+                                val
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -548,61 +1068,49 @@ export default function BusinessCasePage() {
               </div>
             </div>
 
-            {/* In-Depth Competitor Profile Cards */}
-            <div className="competitor-profiles-section">
-              <div className="competitor-profiles-head">
-                <h3>{content.sec4.profilesTitle}</h3>
-                <p>{content.sec4.profilesSubtitle}</p>
-              </div>
-
-              <div className="competitor-profiles-grid">
-                {content.sec4.profiles.map((comp, idx) => (
-                  <article className={`competitor-profile-card tone-${comp.tone}`} key={idx}>
-                    <div className="comp-card-head">
-                      <h4>{comp.name}</h4>
-                      <span className={`comp-type-badge tone-${comp.tone}`}>
-                        {comp.tag}
-                      </span>
-                    </div>
-
-                    <div className="comp-meta-list">
-                      <div className="comp-meta-item">
-                        <strong>{content.sec4.profileLabels.valueProp}</strong>
-                        <p>{comp.valueProp}</p>
-                      </div>
-                      <div className="comp-meta-item">
-                        <strong>{content.sec4.profileLabels.revenue}</strong>
-                        <p>{comp.revenue}</p>
-                      </div>
-                      <div className="comp-meta-item">
-                        <strong>{content.sec4.profileLabels.library}</strong>
-                        <p>{comp.library}</p>
-                      </div>
-                      <div className="comp-meta-item">
-                        <strong>{content.sec4.profileLabels.strengths}</strong>
-                        <p>{comp.strengths}</p>
-                      </div>
-                      <div className="comp-meta-item">
-                        <strong>{content.sec4.profileLabels.weaknesses}</strong>
-                        <p>{comp.weaknesses}</p>
-                      </div>
-                    </div>
-
-                    <div className="comp-edge-box">
-                      <strong>{content.sec4.profileLabels.fitlandEdge}</strong>
-                      <p>{comp.fitlandEdge}</p>
-                    </div>
-
-                    <div className="comp-market-footer">
-                      <span>{content.sec4.profileLabels.marketData}</span>
-                      <span className="badge-research">{comp.marketData}</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
+            {/* Verified Competitor Summary Cards with Official Links */}
+            <div className="p2-comp-cards-grid">
+              {p2.competitorMatrix.competitors.map((comp) => (
+                <article
+                  key={comp.id}
+                  className={`case-card p2-comp-card ${
+                    comp.id === "fitland" ? "highlight" : ""
+                  }`}
+                >
+                  <div className="p2-comp-card-head">
+                    <h4>{comp.name}</h4>
+                    <span className="p2-role-badge">{comp.category}</span>
+                  </div>
+                  <p>{comp.summary}</p>
+                  {comp.url && (
+                    <a
+                      href={comp.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p2-official-site-btn"
+                    >
+                      <ExternalLink size={13} />
+                      <span>{isRtl ? "مشاهده وب‌سایت رسمی" : "Visit Official Website"}</span>
+                    </a>
+                  )}
+                </article>
+              ))}
             </div>
 
-            {/* Upcoming Exercise Library Strategic Differentiation Card */}
+            {/* Strategic Differentiation Summary (Strictly MVP-grounded) */}
+            <div className="case-card full-width p2-diff-card">
+              <h3>{p2.competitorMatrix.differentiationSummary.title}</h3>
+              <ul className="p2-check-list">
+                {p2.competitorMatrix.differentiationSummary.points.map((pt, i) => (
+                  <li key={i}>
+                    <CheckCircle2 size={16} />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Preserved Exercise Library Strategic Roadmap Callout */}
             <div className="exercise-library-callout">
               <div className="exercise-library-head">
                 <span className="exercise-library-badge">
@@ -627,7 +1135,7 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 5: Personas & Customer Journey Map
+            TAB 6: Personas & Customer Journey Map
         ============================================================ */}
         {activeTab === "personas" && (
           <section className="case-tab-content">
@@ -697,7 +1205,7 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 6: Digital Marketing & AIDA Funnel
+            TAB 7: Digital Marketing & AIDA Funnel
         ============================================================ */}
         {activeTab === "marketing" && (
           <section className="case-tab-content">
@@ -732,18 +1240,114 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 7: Revenue Model & Unit Economics Calculator
+            TAB 8: Revenue Architecture + Economic Benefits Calculator
         ============================================================ */}
         {activeTab === "economics" && (
           <section className="case-tab-content">
             <div className="case-section-intro">
-              <span className="case-eyebrow">{content.sec7.eyebrow}</span>
+              <span className="case-eyebrow">
+                {isRtl ? "الزام ۵ فاز دوم + مزیت تکمیلی ۲" : "Phase 2 Requirement #5 + Bonus #2"}
+              </span>
+              <h2>{p2.revenueArchitecture.sectionTitle}</h2>
+              <p>{p2.revenueArchitecture.disclaimer}</p>
+            </div>
+
+            {/* 6 Revenue Stream Cards */}
+            <div className="p2-rev-grid">
+              {p2.revenueArchitecture.models.map((m) => (
+                <article
+                  key={m.id}
+                  className={`case-card p2-rev-card priority-${m.priorityLevel}`}
+                >
+                  <div className="p2-rev-head">
+                    <h3>{m.name}</h3>
+                    <span className={`p2-priority-badge level-${m.priorityLevel}`}>
+                      {m.priority}
+                    </span>
+                  </div>
+                  <dl className="p2-ue-list compact">
+                    <div>
+                      <dt>{isRtl ? "تعریف" : "Definition"}</dt>
+                      <dd>{m.definition}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "سازوکار اجرا" : "Mechanism"}</dt>
+                      <dd>{m.mechanism}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "پرداخت‌کننده" : "Payer"}</dt>
+                      <dd>{m.payer}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "مزایا" : "Pros"}</dt>
+                      <dd>{m.pros}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "هزینه‌های عملیاتی" : "Operating Costs"}</dt>
+                      <dd>{m.costs}</dd>
+                    </div>
+                    <div>
+                      <dt>{isRtl ? "ریسک‌ها" : "Risks"}</dt>
+                      <dd>{m.risks}</dd>
+                    </div>
+                    <div className="p2-rev-fit">
+                      <dt>{isRtl ? "تناسب با FitLand" : "Fit with FitLand"}</dt>
+                      <dd>{m.fit}</dd>
+                    </div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+
+            {/* Revenue Comparison Summary Table */}
+            <div className="case-card full-width" style={{ marginTop: 22 }}>
+              <h3 style={{ marginBottom: 14 }}>
+                {isRtl
+                  ? "جدول مقایسه و اولویت‌بندی ۶ مدل درآمدی در FitLand"
+                  : "Comparison & Prioritization of 6 Revenue Models for FitLand"}
+              </h3>
+              <div className="table-responsive">
+                <table className="case-table">
+                  <thead>
+                    <tr>
+                      {p2.revenueArchitecture.comparisonHeaders.map((h, i) => (
+                        <th key={i}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {p2.revenueArchitecture.comparisonRows.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="td-strong">{row[0]}</td>
+                        <td>{row[1]}</td>
+                        <td>{row[2]}</td>
+                        <td>{row[3]}</td>
+                        <td className={idx === 0 ? "td-fitland" : ""}>{row[4]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Bonus 2: Online Economic Benefits Calculator (Traditional vs Digital + Recharts) */}
+            <div className="p2-block-divider" />
+            <EconomicBenefitsCalculator />
+
+            {/* Preserved Hypothetical SaaS Unit Economics Simulator */}
+            <div className="p2-block-divider" />
+            <div className="case-section-intro">
+              <span className="p2-hypothetical-badge">
+                <AlertTriangle size={14} />
+                {isRtl
+                  ? "شبیه‌ساز مکمل فرضی (Hypothetical SaaS Unit Economics)"
+                  : "Supplementary Hypothetical Simulator (SaaS Unit Economics)"}
+              </span>
               <h2>{content.sec7.title}</h2>
               <p>{content.sec7.subtitle}</p>
             </div>
 
             <div className="economics-wrapper-grid">
-              {/* Controls Column */}
               <div className="economics-controls-card">
                 <h3>{content.sec7.controlsTitle}</h3>
                 <p className="econ-sub">{content.sec7.controlsSub}</p>
@@ -821,15 +1425,17 @@ export default function BusinessCasePage() {
                 </div>
               </div>
 
-              {/* Results Column */}
               <div className="economics-results-card">
-                <h3>{content.sec7.resultsTitle}</h3>
+                <h3>
+                  {content.sec7.resultsTitle}{" "}
+                  <small className="text-muted">({isRtl ? "فرضی" : "Hypothetical"})</small>
+                </h3>
 
                 <div className="econ-metrics-grid">
                   <div className="econ-tile">
                     <span>{content.sec7.metrics.arpu}</span>
                     <strong>{formatCurrency(economics.arpu)}</strong>
-                    <small>{content.sec7.metrics.arpuSub}</small>
+                    <small>{isRtl ? "بر مبنای اشتراک فرضی" : "Based on hypothetical plan"}</small>
                   </div>
 
                   <div className="econ-tile">
@@ -891,7 +1497,7 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 8: Security, Privacy & Academic Disclosure
+            TAB 9: Security, Privacy & Academic Disclosure
         ============================================================ */}
         {activeTab === "security" && (
           <section className="case-tab-content">
@@ -944,7 +1550,7 @@ export default function BusinessCasePage() {
         )}
 
         {/* ============================================================
-            TAB 9: Product Strategic Roadmap
+            TAB 10: Product Strategic Roadmap
         ============================================================ */}
         {activeTab === "roadmap" && (
           <section className="case-tab-content">
